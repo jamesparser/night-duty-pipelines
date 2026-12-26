@@ -47,12 +47,30 @@ local function detail(parent,name,size,x,y,z,color,material)
 end
 local asphalt, concrete = Enum.Material.Asphalt, Enum.Material.Concrete
 local stripe = {255,208,92}
-local function road(name,x,z,width,length)
-    return marked(detail(town,name,Vector3.new(width,.1,length),x,z==0 and 0 or -.01,z,{49,53,60},asphalt),'Road')
+local function road(name,x,z,width,length,y)
+    return marked(detail(town,name,Vector3.new(width,.1,length),x,y or (z==0 and 0 or -.01),z,{49,53,60},asphalt),'Road')
 end
 road('Main Street',0,0,30,238)
 road('Farm Road',0,-78,234,21)
 road('Market Road',0,78,234,21)
+-- The two side roads close the route between the farm and market districts.
+-- Keep the entire drivable width inside the car's world-edge limit.
+for _, side in {-1,1} do
+    local x = 99*side
+    road(side < 0 and 'West Bypass' or 'East Bypass',x,0,18,138,-.006)
+    for z = -60,60,12 do
+        detail(town,'Bypass Center Dash',Vector3.new(.3,.02,4.5),x,.063,z,stripe,concrete)
+        for _, edge in {-1,1} do
+            detail(town,'Bypass Edge Stripe',Vector3.new(.16,.021,12),x+edge*8.25,.064,z,{227,227,211},concrete)
+        end
+    end
+    for _, z in {-48,-24,0,24,48} do
+        local reflector = detail(town,'Bypass Reflector',Vector3.new(.4,.55,.27),side*109,.275,z,{228,228,217},concrete)
+        detail(town,'Reflector Cap',Vector3.new(.42,.12,.29),reflector.Position.X,.54,z,stripe,Enum.Material.Neon)
+    end
+    local wayfinder = detail(town,'Bypass Wayfinder',Vector3.new(.3,3.2,.3),side*88,1.6,-58,{68,79,75},Enum.Material.Metal)
+    sign(wayfinder,'Farm Road  ↑  |  Market Road  ↓')
+end
 for z = -108,108,12 do
     if math.abs(math.abs(z)-78) > 12 then
         detail(town,'Lane Stripe',Vector3.new(.35,.02,4),0,.06,z,stripe,concrete)

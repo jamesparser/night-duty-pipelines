@@ -112,9 +112,19 @@ for _, pin in pins:GetChildren() do
         assert(scene.Position == pin.Value and scene.Size == pin:GetAttribute('Footprint'))
     end
 end
-assert(#pins:GetChildren()==11 and counts.Road==3 and counts.Home==4 and counts.KFS==1 and counts.Garage==1 and counts.Car==1 and counts.Farm==1)
+assert(#pins:GetChildren()==13 and counts.Road==5 and counts.Home==4 and counts.KFS==1 and counts.Garage==1 and counts.Car==1 and counts.Farm==1)
 assert(pins['KFS Sell Bay'].Value.Z == 48)
 local town = assert(workspace['Cluckers Town'])
+for _, name in {'West Bypass','East Bypass'} do
+    local side = assert(town[name])
+    assert(side.Material == roblox.Enum.Material.Asphalt and side.CanCollide == false and side.CanQuery == false)
+    assert(math.abs(side.Position.X)+side.Size.X/2<113, 'bypass extends into the vehicle boundary')
+    for _, crossName in {'Farm Road','Market Road'} do
+        local cross = assert(town[crossName])
+        assert(math.abs(cross.Position.Z-side.Position.Z)<=(cross.Size.Z+side.Size.Z)/2, 'side road has a gap')
+        assert(math.abs(cross.Position.X-side.Position.X)+side.Size.X/2<=cross.Size.X/2, 'junction does not cover both lanes')
+    end
+end
 assert(town['KFS Roost'].Material == roblox.Enum.Material.Brick)
 local farm = assert(town['Cluckers Farm'])
 assert(pins['Cluckers Farm'].Value == farm['Cluckers Farm'].Position)
@@ -165,7 +175,7 @@ local mobileGui = new('PlayerGui')
 players.LocalPlayer = setmetatable({_children={mobileGui,scripts},_attrs={}},mt)
 eval(source,'client touch')
 assert(mobileGui.CluckersHud.TownMap.AnchorPoint.Y == 0)
-print('map smoke passed: three roads, seven landmarks, cash HUD, heading, respawn, and touch placement')
+print('map smoke passed: five roads with four loop junctions, eight landmarks, wallet, heading, respawn, and touch placement')
 
 local town = assert(workspace['Cluckers Town'])
 local pad = assert(town['Car Pickup'])
