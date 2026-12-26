@@ -112,9 +112,30 @@ for _, pin in pins:GetChildren() do
         assert(scene.Position == pin.Value and scene.Size == pin:GetAttribute('Footprint'))
     end
 end
-assert(#pins:GetChildren()==10 and counts.Road==3 and counts.Home==4 and counts.KFS==1 and counts.Garage==1 and counts.Car==1)
+assert(#pins:GetChildren()==11 and counts.Road==3 and counts.Home==4 and counts.KFS==1 and counts.Garage==1 and counts.Car==1 and counts.Farm==1)
 assert(pins['KFS Sell Bay'].Value.Z == 48)
-assert(workspace['Cluckers Town']['KFS Roost'].Material == roblox.Enum.Material.Brick)
+local town = assert(workspace['Cluckers Town'])
+assert(town['KFS Roost'].Material == roblox.Enum.Material.Brick)
+local farm = assert(town['Cluckers Farm'])
+assert(pins['Cluckers Farm'].Value == farm['Cluckers Farm'].Position)
+assert(farm['Farm Entrance'].CanCollide == false and farm['Farm Entrance'].CanQuery == false)
+assert(farm['Barn Walls'].Material == roblox.Enum.Material.WoodPlanks and farm.Silo.Shape == roblox.Enum.PartType.Cylinder)
+local roofs, crossings, flock = 0,0,0
+for _, child in farm:GetChildren() do
+    if child.Name == 'Pitched Barn Roof' then
+        roofs += 1
+        assert(child.CanQuery == false and child.CanCollide == false)
+    end
+end
+for _, child in town:GetChildren() do
+    if child.Name == 'Crosswalk Stripe' then
+        crossings += 1
+        assert(child.CanQuery == false and child.CanCollide == false)
+    elseif child.Name == 'Chicken' and child.Position.X > 50 and child.Position.Z < -89 then
+        flock += 1
+    end
+end
+assert(roofs == 2 and crossings == 22 and flock == 3)
 local plr = new('Player')
 players.LocalPlayer = plr
 local gui = new('PlayerGui',plr)

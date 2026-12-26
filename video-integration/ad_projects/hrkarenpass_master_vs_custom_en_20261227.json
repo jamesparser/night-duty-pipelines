@@ -1,0 +1,20 @@
+{
+  "project_id": "hrkarenpass_master_vs_custom_en_20261227",
+  "brand": "HR Karen Pass",
+  "site": "hrkarenpass.com",
+  "title": "Keep one master resume. Send the right version. | HR Karen Pass",
+  "description": "Keep a master with all the work you can prove, then tailor a copy for the opening. See HR Karen Pass compare a sample resume against a real job posting. $39 in crypto or $49 by card for 30 days. No subscription. https://hrkarenpass.com",
+  "languages": ["en"],
+  "destinations": ["youtube", "tiktok"],
+  "max_total_s": 60,
+  "narration": "If you edit the same resume for every job, the useful stuff you cut yesterday can be the exact thing you need today. Keep one master resume with everything you can prove. When a posting opens, make a copy. Here is HR Karen Pass in Chrome, comparing a sample resume to a real opening. You can see where the listing and the resume line up. In your copy, move the work that matters for this role to the top, then review the changes before you send it. Keep your master intact for the next application. Thirty days costs thirty-nine dollars in crypto or forty-nine by card. No subscription. Get it at H R Karen Pass dot com.",
+  "scenes": [
+    {"type":"text","text":"Stop editing one file","subtext":"Keep the work you might need later","duration_s":5,"bg":"#191525","fg":"#fff0dd"},
+    {"type":"image","path":"owned_media/assets/hr-karen-pass.webp","overlay":"One master. Many copies.","overlay_size":35,"overlay_y":0.69,"duration_s":6},
+    {"type":"video","path":"owned_media/demo_popup_720x1280.mp4","source":"Screen recording of the shipped Chrome extension on a live Greenhouse job listing","license":"Owner's HR Karen Pass product footage","id":"demo_extension","demo_beat":true,"trim_in":0.4,"trim_out":15.0,"duration_s":14.6},
+    {"type":"text","text":"MASTER RESUME","subtext":"All the experience you can prove","duration_s":6,"bg":"#16271f","fg":"#b7efce"},
+    {"type":"text","text":"JOB-SPECIFIC COPY","subtext":"Put the relevant work first","duration_s":6,"bg":"#20263a","fg":"#d7e7ff"},
+    {"type":"text","text":"30 days of access","subtext":"$39 crypto or $49 card","duration_s":5,"bg":"#191525","fg":"#ffdc91"},
+    {"type":"image","path":"owned_media/assets/icon180.png","overlay_lines":["No subscription","hrkarenpass.com"],"overlay_size":43,"overlay_y":0.72,"duration_s":5}
+  ]
+}

@@ -100,6 +100,58 @@ end
 local cars, chickens, loot = {}, {}, {}
 local upgrades, lastShot = {}, {}
 local blockers, houseFor = {storefront}, {}
+
+-- The farm is a drive-in landmark, not just a sign on the existing road.
+-- The field and dressing never catch a wheel or block a shot; barn/silo do.
+local farm = Instance.new('Folder',town)
+farm.Name = 'Cluckers Farm'
+local wood, metal, grass = Enum.Material.WoodPlanks,Enum.Material.Metal,Enum.Material.Grass
+marked(detail(farm,'Cluckers Farm',Vector3.new(51,.07,21),64,.045,-96,{117,139,77},grass),'Farm')
+local entrance = detail(farm,'Farm Entrance',Vector3.new(11,.08,14),55,.045,-91.5,{158,129,91},Enum.Material.Ground)
+sign(entrance,'Cluckers Farm | Find a flock')
+for _, z in {-92,-97,-102} do
+    detail(farm,'Field Row',Vector3.new(14,.17,.85),74,.14,z,{110,95,54},Enum.Material.Ground)
+    for x = 68,80,2 do
+        local sprout = part(farm,'Crop',Vector3.new(.58,.7,.58),CFrame.new(x,.43,z),{158,166,67},Enum.PartType.Ball)
+        sprout.Material = grass
+        sprout.CanCollide,sprout.CanTouch,sprout.CanQuery = false,false,false
+    end
+end
+local barn = part(farm,'Barn Walls',Vector3.new(17,8,13),CFrame.new(38,4,-102),red)
+barn.Material = wood
+table.insert(blockers,barn)
+for _, side in {-1,1} do
+    local roof = part(farm,'Pitched Barn Roof',Vector3.new(10.65,.38,14.1),
+        CFrame.new(38+4.48*side,10.28,-102)*CFrame.Angles(0,0,-side*.48),{66,55,52})
+    roof.Material = metal
+    roof.CanCollide,roof.CanTouch,roof.CanQuery = false,false,false
+    local gable = part(farm,'Barn Gable',Vector3.new(13,4.65,8.6),
+        CFrame.new(38+4.3*side,10.26,-102)*CFrame.Angles(0,-side*math.pi/2,0),red,nil,'WedgePart')
+    gable.Material = wood
+    gable.CanCollide,gable.CanTouch,gable.CanQuery = false,false,false
+end
+detail(farm,'Barn Sliding Door',Vector3.new(6.5,6,.15),38,3,-95.43,{105,53,42},wood)
+for _, x in {34.63,41.37} do
+    detail(farm,'Barn Door Trim',Vector3.new(.22,6.2,.22),x,3.1,-95.30,cream,wood)
+end
+local silo = part(farm,'Silo',Vector3.new(12,5.4,5.4),CFrame.new(48.8,6,-105.8)*CFrame.Angles(0,0,math.pi/2),{182,187,177},Enum.PartType.Cylinder)
+silo.Material = metal
+table.insert(blockers,silo)
+local cap = part(farm,'Silo Cap',Vector3.new(5.48,2.4,5.48),CFrame.new(48.8,12,-105.8),{86,96,98},Enum.PartType.Ball)
+cap.Material = metal
+cap.CanCollide,cap.CanTouch,cap.CanQuery = false,false,false
+
+for _, z in {-64.5,64.5} do
+    for x = -11,11,2.2 do
+        detail(town,'Crosswalk Stripe',Vector3.new(1.05,.02,2.5),x,.061,z,{226,226,205},concrete)
+    end
+    for _, x in {-19,19} do
+        detail(town,'Streetlight Pole',Vector3.new(.33,9.1,.33),x,4.55,z,{57,63,64},metal)
+        local lamp = detail(town,'Streetlight',Vector3.new(2,.22,.75),x-math.sign(x)*.72,9.08,z,{255,224,162},Enum.Material.Neon)
+        local light = Instance.new('PointLight',lamp)
+        light.Color,light.Range,light.Brightness = Color3.fromRGB(255,216,147),16,.7
+    end
+end
 local function buy(player, price)
     local stats = player:FindFirstChild('leaderstats')
     local cash = stats and stats:FindFirstChild('Cash')
@@ -184,6 +236,9 @@ local function popChicken(p)
 end
 for z=-104,104,13 do
     if math.abs(z)>15 and math.abs(z-48)>12 then chicken(z%3*4-4,z) end
+end
+for _, spot in {{54,-95},{61,-98},{61,-91}} do
+    chicken(spot[1],spot[2])
 end
 local function sell(player)
     local stats = player:FindFirstChild('leaderstats')
