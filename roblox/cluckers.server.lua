@@ -88,8 +88,6 @@ for _, x in {-17.5,17.5} do
 end
 local bay = marked(part(town,'KFS Sell Bay',Vector3.new(18,.1,17),CFrame.new(0,.12,48),{196,72,49}),'KFS')
 sign(bay,'KFS | Sell for $10 each')
-local garage = marked(part(town,'Garage',Vector3.new(16,1,12),CFrame.new(13,.5,5),{58,96,134}),'Garage')
-sign(garage,'Garage | Speed $30 • Armor $40 • Rooftop plunger $60')
 -- Original roadside storefront. Decorative glazing never intercepts plunger rays.
 local storefront = part(town,'KFS Roost',Vector3.new(14,7,23),CFrame.new(-29,3.5,48),{224,208,179})
 storefront.Material = Enum.Material.Brick
@@ -265,8 +263,40 @@ local function sell(player)
     stats.Drumsticks.Value = 0
 end
 prompt(bay,'Sell drumsticks',sell)
+-- A roadside workshop with an open forecourt. Keep every decorative piece
+-- inert: only the workshop shell should stop a car or block a plunger ray.
+local garage = Instance.new('Folder',town)
+garage.Name = 'Roost Motor Works'
+marked(detail(garage,'Garage',Vector3.new(15,.08,28),24.75,.023,5,
+    {118,126,124},concrete),'Garage')
+local garageWall = part(garage,'Workshop Shell',Vector3.new(11,7,27),CFrame.new(37.7,3.5,5),{78,98,107})
+garageWall.Material = Enum.Material.Brick
+table.insert(blockers,garageWall)
+local teal, graphite = {25,114,115},{52,61,63}
+detail(garage,'Standing-seam Roof',Vector3.new(11.7,.55,27.7),37.7,7.13,5,graphite,metal)
+detail(garage,'Drive-up Canopy',Vector3.new(4.4,.28,27.3),30.2,6.07,5,teal,metal)
+for _, z in {-3,5,13} do
+    detail(garage,'Bay Frame',Vector3.new(.18,5.05,6.3),32.12,2.52,z,graphite,metal)
+    detail(garage,'Roll-up Door',Vector3.new(.16,4.5,5.7),31.99,2.48,z,{106,131,136},metal)
+    for y = .75,4.25,.5 do
+        detail(garage,'Door Seam',Vector3.new(.09,.04,5.52),31.88,y,z,{73,94,98},metal)
+    end
+    local strip = detail(garage,'Bay Light',Vector3.new(1.65,.09,.38),30.9,5.88,z,{255,232,168},Enum.Material.Neon)
+    local glow = Instance.new('PointLight',strip)
+    glow.Color,glow.Brightness,glow.Range = Color3.fromRGB(255,217,157),.45,10
+    detail(garage,'Bay Divider',Vector3.new(8,.025,.18),27,.082,z-3.6,stripe,concrete)
+end
+detail(garage,'Bay Divider',Vector3.new(8,.025,.18),27,.082,16.6,stripe,concrete)
+local garageSign = detail(garage,'Workshop Sign',Vector3.new(.17,1.3,13),31.89,6.35,5,teal,metal)
+local garageFront = Instance.new('SurfaceGui',garageSign)
+garageFront.Face,garageFront.CanvasSize = Enum.NormalId.Left,Vector2.new(490,64)
+local garageTitle = Instance.new('TextLabel',garageFront)
+garageTitle.Size,garageTitle.BackgroundTransparency = UDim2.fromScale(1,1),1
+garageTitle.Text,garageTitle.TextColor3 = 'ROOST MOTOR WORKS',Color3.fromRGB(251,235,194)
+garageTitle.Font,garageTitle.TextScaled = Enum.Font.GothamBold,true
 local function upgradePrompt(name, key, price, x, z)
-    local station = part(town,name,Vector3.new(3,.5,3),CFrame.new(x,.25,z),{67,104,142})
+    local station = detail(garage,name,Vector3.new(2.4,.36,2.4),x,.21,z,teal,metal)
+    sign(station,name..'  $'..price)
     prompt(station, 'Buy $'..price, function(player)
         local u = upgrades[player]
         if u and not u[key] and buy(player,price) then
@@ -275,9 +305,9 @@ local function upgradePrompt(name, key, price, x, z)
         end
     end)
 end
-upgradePrompt('Speed','speed',30,19,-3)
-upgradePrompt('Armor','armor',40,19,5)
-upgradePrompt('Roof Plunger','roof',60,19,13)
+upgradePrompt('Speed','speed',30,23,-3)
+upgradePrompt('Armor','armor',40,23,5)
+upgradePrompt('Roof Plunger','roof',60,23,13)
 
 -- A small claimable neighborhood. Purchases use earned cash only.
 for i, spot in {{-48,-48},{-48,48},{48,-48},{48,48}} do

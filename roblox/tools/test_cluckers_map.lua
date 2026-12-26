@@ -126,6 +126,22 @@ for _, name in {'West Bypass','East Bypass'} do
     end
 end
 assert(town['KFS Roost'].Material == roblox.Enum.Material.Brick)
+local workshop = assert(town['Roost Motor Works'])
+assert(pins.Garage.Value == workshop.Garage.Position)
+local main = town['Main Street']
+local shoulder = main.Position.X + main.Size.X/2
+local shell = workshop['Workshop Shell']
+assert(shell.Material == roblox.Enum.Material.Brick and shell.CanCollide ~= false and shell.CanQuery ~= false)
+local doors, lights = 0,0
+for _, p in workshop:GetChildren() do
+    assert(p.Position.X - p.Size.X/2 > shoulder, p.Name..' blocks Main Street')
+    if p ~= shell then
+        assert(p.CanQuery == false and p.CanCollide == false and p.CanTouch == false, p.Name)
+    end
+    if p.Name == 'Roll-up Door' then doors += 1 end
+    if p.Name == 'Bay Light' then lights += 1; assert(p.PointLight.Enabled ~= false) end
+end
+assert(doors == 3 and lights == 3 and workshop['Workshop Sign'].SurfaceGui.TextLabel.Text == 'ROOST MOTOR WORKS')
 local farm = assert(town['Cluckers Farm'])
 assert(pins['Cluckers Farm'].Value == farm['Cluckers Farm'].Position)
 assert(farm['Farm Entrance'].CanCollide == false and farm['Farm Entrance'].CanQuery == false)
@@ -254,3 +270,25 @@ passengerRoot.CFrame = town['KFS Sell Bay'].CFrame
 town['KFS Sell Bay'].ProximityPrompt.Triggered:emit(passenger)
 assert(passenger.leaderstats.Drumsticks.Value==0 and passenger.leaderstats.Cash.Value==110)
 print('co-op logic smoke passed: separated chassis and trim, car spawns, gunner-only pickup shot, victim-only crash debit, and KFS sale')
+local wallet = passenger.leaderstats.Cash
+local function visit(bayName, price, upgrade)
+    local station = assert(workshop[bayName])
+    local original = wallet.Value
+    passengerRoot.CFrame = pad.CFrame
+    station.ProximityPrompt.Triggered:emit(passenger)
+    assert(wallet.Value == original and not passenger:GetAttribute(upgrade),'distant upgrade accepted')
+    passengerRoot.CFrame = station.CFrame
+    wallet.Value = price - 1
+    station.ProximityPrompt.Triggered:emit(passenger)
+    assert(wallet.Value == price-1 and not passenger:GetAttribute(upgrade),'unaffordable upgrade accepted')
+    wallet.Value = price+1
+    station.ProximityPrompt.Triggered:emit(passenger)
+    assert(wallet.Value == 1 and passenger:GetAttribute(upgrade),'upgrade did not charge expected price')
+    wallet.Value = original
+    station.ProximityPrompt.Triggered:emit(passenger)
+    assert(wallet.Value == original,'owned upgrade charged twice')
+end
+visit('Speed',30,'Cluckers_speed')
+visit('Armor',40,'Cluckers_armor')
+visit('Roof Plunger',60,'Cluckers_roof')
+print('workshop integration passed: three lit bays outside Main Street, inert trim, live map pin, paid upgrades and repeat protection')
