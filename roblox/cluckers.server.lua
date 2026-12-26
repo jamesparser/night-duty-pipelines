@@ -29,14 +29,66 @@ lighting.ClockTime, lighting.GlobalShadows = 16.4, true
 local bloom = Instance.new('BloomEffect', lighting)
 bloom.Intensity, bloom.Threshold = .2, 1.4
 part(town,'Meadow',Vector3.new(240,2,240),CFrame.new(0,-1,0),{84,126,77}).Material = Enum.Material.Grass
-part(town,'Main Street',Vector3.new(30,0.1,238),CFrame.new(0,0,0),{49,53,60}).Material = Enum.Material.Asphalt
-for z = -108,108,12 do
-    part(town,'Lane Stripe',Vector3.new(.35,.02,4),CFrame.new(0,.06,z),{255,208,92}).CanCollide = false
+local mapData = Instance.new('Folder')
+mapData.Name = 'CluckersMap'
+local function marked(p, marker)
+    local pin = Instance.new('Vector3Value')
+    pin.Name, pin.Value = p.Name,p.Position
+    pin:SetAttribute('Kind',marker)
+    if marker == 'Road' then pin:SetAttribute('Footprint',p.Size) end
+    pin.Parent = mapData
+    return p
 end
-local bay = part(town,'KFS Sell Bay',Vector3.new(18,.1,17),CFrame.new(0,.12,48),{196,72,49})
+local function detail(parent,name,size,x,y,z,color,material)
+    local p = part(parent,name,size,CFrame.new(x,y,z),color)
+    p.Material = material
+    p.CanCollide, p.CanTouch, p.CanQuery = false,false,false
+    return p
+end
+local asphalt, concrete = Enum.Material.Asphalt, Enum.Material.Concrete
+local stripe = {255,208,92}
+local function road(name,x,z,width,length)
+    return marked(detail(town,name,Vector3.new(width,.1,length),x,z==0 and 0 or -.01,z,{49,53,60},asphalt),'Road')
+end
+road('Main Street',0,0,30,238)
+road('Farm Road',0,-78,234,21)
+road('Market Road',0,78,234,21)
+for z = -108,108,12 do
+    if math.abs(math.abs(z)-78) > 12 then
+        detail(town,'Lane Stripe',Vector3.new(.35,.02,4),0,.06,z,stripe,concrete)
+    end
+end
+for _, z in {-78,78} do
+    for x = -108,108,12 do
+        if math.abs(x)>18 then detail(town,'Lane Stripe',Vector3.new(4,.02,.35),x,.06,z,stripe,concrete) end
+    end
+end
+for _, x in {-17.5,17.5} do
+    for _, z in {-101.5,0,101.5} do
+        detail(town,'Pavement',Vector3.new(4.4,.23,z==0 and 134 or 26),x,.04,z,{146,148,142},concrete)
+    end
+end
+local bay = marked(part(town,'KFS Sell Bay',Vector3.new(18,.1,17),CFrame.new(0,.12,48),{196,72,49}),'KFS')
 sign(bay,'KFS | Sell for $10 each')
-local garage = part(town,'Garage',Vector3.new(16,1,12),CFrame.new(13,.5,5),{58,96,134})
+local garage = marked(part(town,'Garage',Vector3.new(16,1,12),CFrame.new(13,.5,5),{58,96,134}),'Garage')
 sign(garage,'Garage | Speed $30 • Armor $40 • Rooftop plunger $60')
+-- Original roadside storefront. Decorative glazing never intercepts plunger rays.
+local storefront = part(town,'KFS Roost',Vector3.new(14,7,23),CFrame.new(-29,3.5,48),{224,208,179})
+storefront.Material = Enum.Material.Brick
+local red, cream = {137,42,35},{255,232,175}
+detail(town,'KFS Roof',Vector3.new(15,.45,24),-29,7.15,48,red,Enum.Material.Metal)
+detail(town,'Drive-through canopy',Vector3.new(5,.34,18),-20.35,5.1,48,red,Enum.Material.Metal)
+for _, z in {41.5,54.5} do
+    detail(town,'Window trim',Vector3.new(.21,3.2,5.1),-21.94,3.1,z,cream,Enum.Material.Metal)
+    detail(town,'Window',Vector3.new(.22,2.85,4.75),-21.79,3.1,z,{58,103,114},Enum.Material.Glass)
+end
+local fascia = detail(town,'KFS Fascia',Vector3.new(.21,1.4,12),-21.5,6.15,48,red,Enum.Material.Metal)
+local front = Instance.new('SurfaceGui',fascia)
+front.Face, front.CanvasSize = Enum.NormalId.Right,Vector2.new(448,56)
+local wordmark = Instance.new('TextLabel',front)
+wordmark.Size, wordmark.BackgroundTransparency = UDim2.fromScale(1,1),1
+wordmark.Text, wordmark.Font, wordmark.TextScaled = 'KFS  |  THE ROOST',Enum.Font.GothamBold,true
+wordmark.TextColor3 = Color3.fromRGB(table.unpack(cream))
 local function prompt(p, text, fn)
     local q = Instance.new('ProximityPrompt',p)
     q.ActionText, q.ObjectText, q.MaxActivationDistance = text, p.Name, 12
@@ -47,7 +99,7 @@ local function prompt(p, text, fn)
 end
 local cars, chickens, loot = {}, {}, {}
 local upgrades, lastShot = {}, {}
-local blockers, houseFor = {}, {}
+local blockers, houseFor = {storefront}, {}
 local function buy(player, price)
     local stats = player:FindFirstChild('leaderstats')
     local cash = stats and stats:FindFirstChild('Cash')
@@ -153,7 +205,7 @@ for i, spot in {{-48,-48},{-48,48},{48,-48},{48,48}} do
         local pane = part(plot,'Window',Vector3.new(3,3,.2),CFrame.new(x+dx,4,z+6.08),{118,178,194})
         pane.Material = Enum.Material.Glass
     end
-    local claim = part(plot,'House '..i,Vector3.new(3,.35,3),CFrame.new(x,0.2,z+9),{39,121,114})
+    local claim = marked(part(plot,'House '..i,Vector3.new(3,.35,3),CFrame.new(x,0.2,z+9),{39,121,114}),'Home')
     local decor = part(plot,'Decor',Vector3.new(3,.35,3),CFrame.new(x+7,.2,z+10),{114,85,147})
     local coop = part(plot,'Backyard Coop',Vector3.new(3,.35,3),CFrame.new(x-7,.2,z+11),{150,94,49})
     local h = {plot=plot}
@@ -176,9 +228,10 @@ for i, spot in {{-48,-48},{-48,48},{48,-48},{48,48}} do
     furnishing(decor,'Furnish yard for $25','decor',25,6,15,{149,85,142})
     furnishing(coop,'Build coop for $45','coop',45,-7,15,{176,104,52})
 end
-local pad = part(town,'Car Pickup',Vector3.new(6,1,6),CFrame.new(-10,.5,0),{28,133,124})
+local pad = marked(part(town,'Car Pickup',Vector3.new(6,1,6),CFrame.new(-10,.5,0),{28,133,124}),'Car')
 sign(pad,'Get a car | Move to drive')
 local replicated = game:GetService('ReplicatedStorage')
+mapData.Parent = replicated
 local drive = Instance.new('RemoteEvent',replicated)
 drive.Name = 'CluckersDrive'
 local fire = Instance.new('RemoteEvent',replicated)

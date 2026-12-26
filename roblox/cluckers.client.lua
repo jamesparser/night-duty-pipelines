@@ -15,6 +15,77 @@ hint.Font = Enum.Font.GothamBold
 Instance.new('UICorner',hint)
 local clamp = Instance.new('UITextSizeConstraint',hint)
 clamp.MaxTextSize = 18
+
+local function label(parent,name,text,size,position,anchor,color,textColor,fontSize)
+    local item = Instance.new('TextLabel',parent)
+    item.Name, item.Text, item.Size, item.Position, item.AnchorPoint = name,text,size,position,anchor
+    item.BackgroundTransparency = color and .12 or 1
+    if color then item.BackgroundColor3 = color end
+    item.TextColor3, item.TextSize, item.Font = textColor,fontSize,Enum.Font.GothamBold
+    return item
+end
+local cream, ink = Color3.fromRGB(255,241,207),Color3.fromRGB(19,29,38)
+local wallet = label(gui,'Wallet','',UDim2.fromOffset(150,34),UDim2.new(1,-14,0,12),Vector2.new(1,0),ink,cream,13)
+Instance.new('UICorner',wallet)
+local map = Instance.new('Frame',gui)
+map.Name, map.Size, map.BackgroundColor3 = 'TownMap',UDim2.fromOffset(136,136),Color3.fromRGB(50,72,63)
+map.BorderSizePixel, map.ClipsDescendants = 0,true
+if input.TouchEnabled then
+    map.AnchorPoint, map.Position = Vector2.zero,UDim2.fromOffset(14,12)
+else
+    map.AnchorPoint, map.Position = Vector2.new(0,1),UDim2.new(0,14,1,-87)
+end
+local outline = Instance.new('UIStroke',map)
+outline.Color, outline.Thickness = Color3.fromRGB(215,221,198),2
+local north = label(map,'North','N',UDim2.fromOffset(14,14),UDim2.fromOffset(8,8),Vector2.new(.5,.5),nil,cream,10)
+north.ZIndex = 3
+local arrow = label(map,'Heading','▲',UDim2.fromOffset(15,15),UDim2.fromScale(.5,.5),Vector2.new(.5,.5),nil,Color3.new(1,1,1),14)
+arrow.ZIndex, arrow.TextStrokeTransparency, arrow.Visible = 4,0,false
+local function mapPosition(pos)
+    return UDim2.fromScale(math.clamp(.5+pos.X/240,.045,.955),math.clamp(.5+pos.Z/240,.045,.955))
+end
+local colors = {KFS=Color3.fromRGB(159,55,43), Garage=Color3.fromRGB(49,92,136), Home=Color3.fromRGB(121,77,140), Car=Color3.fromRGB(31,110,101)}
+local pinText = {KFS='KFS', Garage='G', Home='H', Car='C'}
+local drawn = {}
+local function drawPin(pin)
+    if not pin:IsA('Vector3Value') or drawn[pin] then return end
+    local kind = pin:GetAttribute('Kind')
+    if kind == 'Road' then
+        local size = pin:GetAttribute('Footprint')
+        if typeof(size) ~= 'Vector3' then return end
+        local lane = Instance.new('Frame',map)
+        lane.Name, lane.AnchorPoint, lane.Position = pin.Name,Vector2.new(.5,.5),mapPosition(pin.Value)
+        lane.Size, lane.BackgroundColor3, lane.BorderSizePixel = UDim2.fromScale(size.X/240,size.Z/240),ink,0
+        drawn[pin] = lane
+    elseif pinText[kind] then
+        local icon = label(map,pin.Name,pinText[kind],UDim2.fromOffset(kind=='KFS' and 25 or 13,13),mapPosition(pin.Value),Vector2.new(.5,.5),colors[kind],cream,9)
+        icon.ZIndex = 2
+        Instance.new('UICorner',icon).CornerRadius = UDim.new(0,3)
+        drawn[pin] = icon
+    end
+end
+local mapData = replicated:WaitForChild('CluckersMap')
+mapData.ChildAdded:Connect(drawPin)
+for _, pin in mapData:GetChildren() do drawPin(pin) end
+local function updateDashboard()
+    local character = player.Character
+    local root = character and character:FindFirstChild('HumanoidRootPart')
+    local humanoid = character and character:FindFirstChildOfClass('Humanoid')
+    local tracked = humanoid and humanoid.SeatPart or root
+    arrow.Visible = tracked ~= nil
+    if tracked then
+        arrow.Position = mapPosition(tracked.Position)
+        local look = tracked.CFrame.LookVector
+        arrow.Rotation = math.deg(math.atan2(look.X,-look.Z))
+    end
+    local stats = player:FindFirstChild('leaderstats')
+    local cash = stats and stats:FindFirstChild('Cash')
+    local sticks = stats and stats:FindFirstChild('Drumsticks')
+    if cash and sticks then
+        local text = string.format('$%d  |  %d drumsticks',cash.Value,sticks.Value)
+        if wallet.Text ~= text then wallet.Text = text end
+    end
+end
 local function drivingRole()
     local humanoid = player.Character and player.Character:FindFirstChildOfClass('Humanoid')
     local seat = humanoid and humanoid.SeatPart
@@ -43,6 +114,7 @@ game:GetService('RunService').RenderStepped:Connect(function(dt)
     elapsed += dt
     if elapsed < .1 then return end
     elapsed = 0
+    updateDashboard()
     local role = drivingRole()
     local armed = not not canFire(role)
     if armed ~= fireBound then
