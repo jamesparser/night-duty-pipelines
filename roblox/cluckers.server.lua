@@ -110,7 +110,7 @@ local function prompt(p, text, fn)
     q.ActionText, q.ObjectText, q.MaxActivationDistance = text, p.Name, 12
     q.Triggered:Connect(function(player)
         local root = player.Character and player.Character:FindFirstChild('HumanoidRootPart')
-        if root and (root.Position-p.Position).Magnitude <= 14 then fn(player) end
+        if root and (root.Position-p.Position).Magnitude <= q.MaxActivationDistance+2 then fn(player) end
     end)
 end
 local cars, chickens, loot = {}, {}, {}
@@ -236,16 +236,19 @@ local function chicken(x,z,house)
     end
     feather('Tail',Vector3.new(1.05,.43,.55),Vector3.new(-.99,.42,0),tan,-.76,true)
     chickens[p] = {home=p.Position, phase=math.random()*6.28, pieces=pieces, house=house}
+    if house then house.bird = p end
 end
 local function popChicken(p)
+    if not p then return end
     local d = chickens[p]
     if not d then return end
     chickens[p] = nil
-    drop(p.Position + Vector3.new(0,0,-2))
+    local house, coop = d.house, d.house and d.house.coop
+    if house then house.bird = nil end
+    drop(house and d.home + Vector3.new(1,0,2) or p.Position + Vector3.new(0,0,-2))
     p:Destroy()
-    local house, owner = d.house, d.house and d.house.owner
     task.delay(9,function()
-        if not house or (house.owner == owner and house.coop) then
+        if not house or (house.coop == coop and coop and not house.bird) then
             chicken(d.home.X,d.home.Z,house)
         end
     end)
@@ -309,42 +312,88 @@ upgradePrompt('Speed','speed',30,23,-3)
 upgradePrompt('Armor','armor',40,23,5)
 upgradePrompt('Roof Plunger','roof',60,23,13)
 
--- A small claimable neighborhood. Purchases use earned cash only.
+-- Walk-in cottages: leave a real doorway and give the cash purchases an interior.
+local houseColors = {{181,127,102},{211,177,123},{145,167,148},{150,162,183}}
 for i, spot in {{-48,-48},{-48,48},{48,-48},{48,48}} do
     local x,z = spot[1],spot[2]
     local plot = Instance.new('Folder', town)
     plot.Name = 'House '..i
-    local body = part(plot,'House',Vector3.new(16,8,12),CFrame.new(x,4,z),{216,186,148})
-    body.Material = Enum.Material.Brick
-    table.insert(blockers,body)
-    local roof = part(plot,'Roof',Vector3.new(17,1,13),CFrame.new(x,8.5,z),{88,54,53})
-    roof.Material = Enum.Material.Slate
-    for _,dx in {-5,5} do
-        local pane = part(plot,'Window',Vector3.new(3,3,.2),CFrame.new(x+dx,4,z+6.08),{118,178,194})
-        pane.Material = Enum.Material.Glass
+    local function wall(name,size,dx,y,dz)
+        local p = part(plot,name,size,CFrame.new(x+dx,y,z+dz),houseColors[i])
+        p.Material = Enum.Material.Brick
+        table.insert(blockers,p)
     end
-    local claim = marked(part(plot,'House '..i,Vector3.new(3,.35,3),CFrame.new(x,0.2,z+9),{39,121,114}),'Home')
-    local decor = part(plot,'Decor',Vector3.new(3,.35,3),CFrame.new(x+7,.2,z+10),{114,85,147})
-    local coop = part(plot,'Backyard Coop',Vector3.new(3,.35,3),CFrame.new(x-7,.2,z+11),{150,94,49})
-    local h = {plot=plot}
+    wall('Back Wall',Vector3.new(16,7,.42),0,3.5,-6)
+    for _, side in {-1,1} do
+        wall('Side Wall',Vector3.new(.42,7,12),side*7.8,3.5,0)
+        wall('Front Wall',Vector3.new(5.6,7,.42),side*5.2,3.5,6)
+        local roof = part(plot,'Pitched Cottage Roof',Vector3.new(17.35,.32,8.15),
+            CFrame.new(x,9.1,z+side*3.43)*CFrame.Angles(side*.56,0,0),{66,61,62})
+        roof.Material = Enum.Material.Slate
+        roof.CanCollide,roof.CanTouch,roof.CanQuery = false,false,false
+        local paneX = x+side*5.1
+        detail(plot,'Window Frame',Vector3.new(3.3,2.65,.14),paneX,4.2,z+6.24,cream,wood)
+        detail(plot,'Window Glass',Vector3.new(2.98,2.33,.14),paneX,4.2,z+6.32,{98,151,166},Enum.Material.Glass)
+        detail(plot,'Window Mullion',Vector3.new(.11,2.4,.15),paneX,4.2,z+6.40,cream,wood)
+        detail(plot,'Window Sill',Vector3.new(3.5,.16,.51),paneX,2.88,z+6.38,cream,wood)
+        for j=1,7 do
+            detail(plot,'Gable Siding',Vector3.new(.38,.52,11.7-(j-1)*1.55),
+                x+side*7.8,6.97+j*.5,z,houseColors[i],wood)
+        end
+    end
+    wall('Door Lintel',Vector3.new(4.8,1.6,.42),0,6.2,6)
+    local floor = part(plot,'Cottage Floor',Vector3.new(15.6,.2,11.6),CFrame.new(x,.08,z),cream)
+    floor.Material = wood
+    detail(plot,'Porch',Vector3.new(6.5,.16,2.45),x,.075,z+7.4,{133,113,94},concrete)
+    for _, dx in {-2.29,2.29} do
+        detail(plot,'Door Casing',Vector3.new(.23,5.35,.24),x+dx,2.68,z+6.29,cream,wood)
+    end
+    local lamp = detail(plot,'Porch Lantern',Vector3.new(.37,.64,.34),x+2.85,4.95,z+6.37,cream,Enum.Material.Neon)
+    local glow = Instance.new('PointLight',lamp)
+    glow.Color,glow.Range,glow.Brightness = Color3.fromRGB(255,219,159),9,.42
+    local claim = marked(detail(plot,'House '..i,Vector3.new(3,.08,2.6),x,.06,z+9.5,{39,121,114},concrete),'Home')
+    local decor = detail(plot,'Furnishing Spot',Vector3.new(2.6,.07,2.6),x+4,.23,z+1.6,{114,85,147},wood)
+    local coop = detail(plot,'Indoor Coop',Vector3.new(2.6,.07,2.6),x-4,.23,z+1.6,{150,94,49},wood)
+    local h = {plot=plot,claim=claim,decorSpot=decor,coopSpot=coop}
     prompt(claim,'Claim for $50',function(player)
         if h.owner or houseFor[player] or not buy(player,50) then return end
         h.owner, houseFor[player] = player,h
         plot:SetAttribute('Owner',player.Name)
         claim.Color = Color3.fromRGB(231,182,68)
+        claim.ProximityPrompt.Enabled = false
+        decor.ProximityPrompt.Enabled,coop.ProximityPrompt.Enabled = true,true
     end)
-    h.claim = claim
-    local function furnishing(promptPart, text, field, price, xOffset, zOffset, color)
-        prompt(promptPart,text,function(player)
-            if h.owner ~= player or h[field] or not buy(player,price) then return end
-            h[field] = part(plot,field,Vector3.new(4,2.8,3),CFrame.new(x+xOffset,1.4,z+zOffset),color)
-            h[field].Material = Enum.Material.WoodPlanks
-            h[field].CanCollide = false
-            if field == 'coop' then chicken(x+xOffset+2,z+zOffset+3,h) end
+    prompt(decor,'Furnish for $25',function(player)
+        if h.owner ~= player or h.decor or not buy(player,25) then return end
+        local set = Instance.new('Folder',plot)
+        set.Name,h.decor = 'Furnished Interior',set
+        detail(set,'Woven Rug',Vector3.new(4.5,.04,4.2),x+4,.215,z+.8,{96,130,132},Enum.Material.Fabric)
+        detail(set,'Bench Seat',Vector3.new(4.1,.45,1.4),x+4,1.18,z-3.85,{137,87,64},wood)
+        detail(set,'Bench Back',Vector3.new(4.1,1.25,.2),x+4,1.92,z-4.45,cream,wood)
+        for _, dx in {2.3,5.7} do
+            detail(set,'Bench Leg',Vector3.new(.28,1.0,1.15),x+dx,.65,z-3.85,{102,76,59},wood)
+        end
+        decor.ProximityPrompt.Enabled = false
+    end)
+    prompt(coop,'Build indoor coop for $45',function(player)
+        if h.owner ~= player or h.coop or not buy(player,45) then return end
+        local set = Instance.new('Folder',plot)
+        set.Name,h.coop = 'Nesting Coop',set
+        detail(set,'Straw Bedding',Vector3.new(4.8,.18,3.15),x-4.65,.3,z-3.75,{197,161,87},Enum.Material.Fabric)
+        detail(set,'Nest Back',Vector3.new(4.9,2,.19),x-4.65,1.22,z-5.24,{146,89,57},wood)
+        for _, dx in {-7.05,-4.65,-2.25} do
+            detail(set,'Nest Divider',Vector3.new(.2,1.5,2.8),x+dx,1,z-3.85,cream,wood)
+        end
+        detail(set,'Nest Shelf',Vector3.new(4.95,.18,2.96),x-4.65,2.17,z-3.82,{146,89,57},wood)
+        local perch = detail(set,'Toy Plunger Station',Vector3.new(.9,1.05,.9),x-4,.71,z-.3,{110,65,53},wood)
+        prompt(perch,'Pop coop chicken',function(p)
+            if h.owner == p and h.coop == set then popChicken(h.bird) end
         end)
-    end
-    furnishing(decor,'Furnish yard for $25','decor',25,6,15,{149,85,142})
-    furnishing(coop,'Build coop for $45','coop',45,-7,15,{176,104,52})
+        perch.ProximityPrompt.MaxActivationDistance = 5
+        chicken(x-3.6,z-2.4,h)
+        coop.ProximityPrompt.Enabled = false
+    end)
+    decor.ProximityPrompt.Enabled,coop.ProximityPrompt.Enabled = false,false
 end
 local pad = marked(part(town,'Car Pickup',Vector3.new(6,1,6),CFrame.new(-10,.5,0),{28,133,124}),'Car')
 sign(pad,'Get a car | Move to drive')
@@ -528,10 +577,14 @@ Players.PlayerRemoving:Connect(function(player)
     houseFor[player],h.owner = nil,nil
     h.plot:SetAttribute('Owner',nil)
     h.claim.Color = Color3.fromRGB(39,121,114)
+    h.claim.ProximityPrompt.Enabled = true
+    h.decorSpot.ProximityPrompt.Enabled,h.coopSpot.ProximityPrompt.Enabled = false,false
     if h.decor then h.decor:Destroy(); h.decor = nil end
     if h.coop then h.coop:Destroy(); h.coop = nil end
-    for p,d in chickens do
-        if d.house == h then chickens[p] = nil; p:Destroy() end
+    if h.bird then
+        chickens[h.bird] = nil
+        h.bird:Destroy()
+        h.bird = nil
     end
 end)
 local tickTime = 0

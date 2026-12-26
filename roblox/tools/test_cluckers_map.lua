@@ -89,8 +89,11 @@ function workspace:Raycast()
 end
 local services = {Players=players,RunService=run,ReplicatedStorage=replicated,Lighting=new('Lighting'),
     ContextActionService={},UserInputService=input,Debris=debris}
+local delayed = {}
 local env = {Instance={new=new},game={GetService=function(_,n) return assert(services[n],n) end},workspace=workspace,
-    RaycastParams={new=function() return {} end},OverlapParams={new=function() return {} end},task={delay=function() end},
+    RaycastParams={new=function() return {} end},OverlapParams={new=function() return {} end},task={delay=function(s,fn)
+        if s==9 then table.insert(delayed,fn) end
+    end},
     require=function() return {GetControls=function() return {} end} end}
 -- CFrame.lookAt is used by the gameplay tracer. The Roblox ray itself is stubbed above.
 local hostTypeof = typeof
@@ -292,3 +295,93 @@ visit('Speed',30,'Cluckers_speed')
 visit('Armor',40,'Cluckers_armor')
 visit('Roof Plunger',60,'Cluckers_roof')
 print('workshop integration passed: three lit bays outside Main Street, inert trim, live map pin, paid upgrades and repeat protection')
+
+for i=1,4 do
+    local name = 'House '..i
+    local cottage = assert(town[name])
+    local floor, threshold = assert(cottage['Cottage Floor']),assert(cottage[name])
+    assert(pins[name].Value == threshold.Position and threshold.Position.Z > floor.Position.Z+8)
+    local front, roofCount = 0,0
+    for _, p in cottage:GetChildren() do
+        if p.Name == 'Front Wall' then
+            front += 1
+            assert(p.Material == roblox.Enum.Material.Brick and p.CanCollide ~= false)
+            assert(math.abs(p.Position.X-floor.Position.X)-p.Size.X/2 > 2.39,'doorway is obstructed')
+        elseif p.Name == 'Pitched Cottage Roof' then
+            roofCount += 1
+            assert(p.CanQuery==false and p.Material == roblox.Enum.Material.Slate)
+        end
+    end
+    local lintel = assert(cottage['Door Lintel'])
+    assert(lintel.Position.Y-lintel.Size.Y/2 > 5.3 and front==2 and roofCount==2)
+end
+local cottage = town['House 1']
+local claim, furnish, coop = cottage['House 1'],cottage['Furnishing Spot'],cottage['Indoor Coop']
+local houseOwner, ownerRoot = addDriver('Resident')
+local guest, guestRoot = addDriver('Guest')
+local function use(mark, actor, actorRoot)
+    actorRoot.CFrame = mark.CFrame
+    mark.ProximityPrompt.Triggered:emit(actor)
+end
+local function birdsInside()
+    local count = 0
+    local center = cottage['Cottage Floor'].Position
+    for _, bird in town:GetChildren() do
+        if bird.Name=='Chicken' and math.abs(bird.Position.X-center.X)<7 and math.abs(bird.Position.Z-center.Z)<5.5 then
+            count += 1
+        end
+    end
+    return count
+end
+local ownerCash, guestCash = houseOwner.leaderstats.Cash,guest.leaderstats.Cash
+assert(not furnish.ProximityPrompt.Enabled and not coop.ProximityPrompt.Enabled)
+use(coop,houseOwner,ownerRoot)
+assert(not cottage['Nesting Coop'] and ownerCash.Value==100)
+use(claim,houseOwner,ownerRoot)
+assert(ownerCash.Value==50 and cottage:GetAttribute('Owner')=='Resident' and furnish.ProximityPrompt.Enabled)
+use(claim,guest,guestRoot)
+use(town['House 2']['House 2'],houseOwner,ownerRoot)
+use(furnish,guest,guestRoot)
+assert(guestCash.Value==100 and ownerCash.Value==50 and not town['House 2']:GetAttribute('Owner'))
+assert(not cottage['Furnished Interior'])
+use(furnish,houseOwner,ownerRoot)
+use(furnish,houseOwner,ownerRoot)
+assert(ownerCash.Value==25 and cottage['Furnished Interior']['Woven Rug'])
+use(coop,houseOwner,ownerRoot)
+assert(ownerCash.Value==25 and not cottage['Nesting Coop'])
+ownerCash.Value = 60
+use(coop,houseOwner,ownerRoot)
+use(coop,houseOwner,ownerRoot)
+assert(ownerCash.Value==15 and birdsInside()==1 and not coop.ProximityPrompt.Enabled)
+local station = cottage['Nesting Coop']['Toy Plunger Station']
+use(station,guest,guestRoot)
+ownerRoot.CFrame = station.CFrame*roblox.CFrame.new(10,0,0)
+station.ProximityPrompt.Triggered:emit(houseOwner)
+assert(birdsInside()==1)
+local before = #delayed
+use(station,houseOwner,ownerRoot)
+use(station,houseOwner,ownerRoot)
+assert(birdsInside()==0 and #delayed==before+1)
+local interiorPickup = assert(town.Drumstick)
+assert((interiorPickup.Position-cottage['Cottage Floor'].Position).Magnitude<5)
+use(interiorPickup,houseOwner,ownerRoot)
+assert(houseOwner.leaderstats.Drumsticks.Value==1)
+delayed[before+1]()
+assert(birdsInside()==1)
+use(station,houseOwner,ownerRoot)
+assert(#delayed==before+2)
+players.PlayerRemoving:emit(houseOwner)
+assert(not cottage:GetAttribute('Owner') and not cottage['Nesting Coop'] and not cottage['Furnished Interior'])
+assert(claim.ProximityPrompt.Enabled and not coop.ProximityPrompt.Enabled and not furnish.ProximityPrompt.Enabled)
+use(claim,guest,guestRoot)
+use(coop,guest,guestRoot)
+assert(guestCash.Value==5 and birdsInside()==1)
+use(cottage['Nesting Coop']['Toy Plunger Station'],guest,guestRoot)
+assert(birdsInside()==0 and #delayed==before+3)
+delayed[before+2]()
+assert(birdsInside()==0,'stale respawn crossed a coop ownership change')
+delayed[before+3]()
+assert(birdsInside()==1)
+players.PlayerRemoving:emit(guest)
+assert(birdsInside()==0 and not cottage['Nesting Coop'] and claim.ProximityPrompt.Enabled)
+print('cottage integration passed: four open entries, earned-cash claim/furnish/coop, owner-only pops, interior loot, and clean respawn/reclaim')
