@@ -1,0 +1,394 @@
+local Players = game:GetService('Players')
+local RunService = game:GetService('RunService')
+local town = Instance.new('Folder', workspace)
+town.Name = 'Cluckers Town'
+local function part(parent, name, size, cf, color, shape)
+    local p = Instance.new('Part')
+    p.Name, p.Size, p.CFrame, p.Color = name, size, cf, Color3.fromRGB(table.unpack(color))
+    p.Anchored = true
+    if shape then p.Shape = shape end
+    p.Parent = parent
+    return p
+end
+local function sign(p, text)
+    local gui = Instance.new('BillboardGui', p)
+    gui.Size, gui.StudsOffset, gui.MaxDistance = UDim2.fromOffset(220, 44), Vector3.new(0, 4, 0), 140
+    gui.AlwaysOnTop = true
+    local label = Instance.new('TextLabel', gui)
+    label.Size, label.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+    label.Text, label.TextScaled, label.TextColor3, label.TextStrokeTransparency = text, true, Color3.new(1,1,1), 0
+end
+for _, name in {'ArenaWallN','ArenaWallS','Baseplate'} do
+    local old = workspace:FindFirstChild(name)
+    if old then old:Destroy() end
+end
+local spawn = workspace:FindFirstChildWhichIsA('SpawnLocation')
+if spawn then spawn.Transparency, spawn.CanCollide = 1, false end
+local lighting = game:GetService('Lighting')
+lighting.ClockTime, lighting.GlobalShadows = 16.4, true
+local bloom = Instance.new('BloomEffect', lighting)
+bloom.Intensity, bloom.Threshold = .2, 1.4
+part(town,'Meadow',Vector3.new(240,2,240),CFrame.new(0,-1,0),{84,126,77}).Material = Enum.Material.Grass
+part(town,'Main Street',Vector3.new(30,0.1,238),CFrame.new(0,0,0),{49,53,60}).Material = Enum.Material.Asphalt
+for z = -108,108,12 do
+    part(town,'Lane Stripe',Vector3.new(.35,.02,4),CFrame.new(0,.06,z),{255,208,92}).CanCollide = false
+end
+local bay = part(town,'KFS Sell Bay',Vector3.new(18,.1,17),CFrame.new(0,.12,48),{196,72,49})
+sign(bay,'KFS | Sell for $10 each')
+local garage = part(town,'Garage',Vector3.new(16,1,12),CFrame.new(13,.5,5),{58,96,134})
+sign(garage,'Garage | Speed $30 • Armor $40 • Rooftop plunger $60')
+local function prompt(p, text, fn)
+    local q = Instance.new('ProximityPrompt',p)
+    q.ActionText, q.ObjectText, q.MaxActivationDistance = text, p.Name, 12
+    q.Triggered:Connect(function(player)
+        local root = player.Character and player.Character:FindFirstChild('HumanoidRootPart')
+        if root and (root.Position-p.Position).Magnitude <= 14 then fn(player) end
+    end)
+end
+local cars, chickens, loot = {}, {}, {}
+local upgrades, lastShot = {}, {}
+local blockers, houseFor = {}, {}
+local function buy(player, price)
+    local stats = player:FindFirstChild('leaderstats')
+    local cash = stats and stats:FindFirstChild('Cash')
+    if not cash or cash.Value < price then return false end
+    cash.Value -= price
+    return true
+end
+local function drop(pos)
+    local stick = part(town,'Drumstick',Vector3.new(1.7,1,1),CFrame.new(pos.X,1,pos.Z),{231,153,66},Enum.PartType.Ball)
+    stick.CanCollide = false
+    loot[stick] = true
+    local function take(player)
+        local stats = player:FindFirstChild('leaderstats')
+        if not loot[stick] or not stats then return end
+        loot[stick] = nil
+        stats.Drumsticks.Value += 1
+        stick:Destroy()
+    end
+    prompt(stick,'Pick up',take)
+    task.delay(30,function() loot[stick] = nil; stick:Destroy() end)
+    loot[stick] = take
+end
+local function spillCash(victim, pos, armored)
+    local stats = victim:FindFirstChild('leaderstats')
+    local cash = stats and stats:FindFirstChild('Cash')
+    if not cash or cash.Value <= 0 then return end
+    local amount = math.max(1, math.floor(cash.Value / (armored and 10 or 5)))
+    local bundle = part(town,'Dropped Cash',Vector3.new(1.8,.6,1.4),CFrame.new(pos.X,1,pos.Z),{74,204,104})
+    bundle.CanCollide = false
+    cash.Value -= amount
+    sign(bundle,'Dropped $'..amount)
+    local recoverAt = os.clock() + 3
+    local function take(player)
+        if not loot[bundle] or (player == victim and os.clock() < recoverAt) then return end
+        local collector = player:FindFirstChild('leaderstats')
+        local balance = collector and collector:FindFirstChild('Cash')
+        if not balance then return end
+        loot[bundle] = nil
+        balance.Value += amount
+        bundle:Destroy()
+    end
+    loot[bundle] = take
+    prompt(bundle,'Pick up cash',take)
+    task.delay(30,function() loot[bundle] = nil; bundle:Destroy() end)
+end
+local function chicken(x,z,house)
+    local p = part(town,'Chicken',Vector3.new(2.6,2.2,2),CFrame.new(x,1.2,z),{255,243,210},Enum.PartType.Ball)
+    p.CanCollide = false
+    local a = Instance.new('Attachment',p)
+    a.Position = Vector3.new(0,.85,0)
+    local crest = part(p,'Comb',Vector3.new(.65,.6,.6),p.CFrame*a.CFrame,{235,72,65},Enum.PartType.Ball)
+    crest.CanCollide = false
+    chickens[p] = {home=p.Position, phase=math.random()*6.28, crest=crest, house=house}
+    end
+    local function popChicken(p)
+        local d = chickens[p]
+        if not d then return end
+        chickens[p] = nil
+        drop(p.Position + Vector3.new(0,0,-2))
+        p:Destroy()
+        local house, owner = d.house, d.house and d.house.owner
+        task.delay(9,function()
+            if not house or (house.owner == owner and house.coop) then
+                chicken(d.home.X,d.home.Z,house)
+            end
+        end)
+    end
+for z=-104,104,13 do
+    if math.abs(z)>15 and math.abs(z-48)>12 then chicken(z%3*4-4,z) end
+end
+local function sell(player)
+    local stats = player:FindFirstChild('leaderstats')
+    if not stats then return end
+    stats.Cash.Value += stats.Drumsticks.Value*10
+    stats.Drumsticks.Value = 0
+end
+prompt(bay,'Sell drumsticks',sell)
+local function upgradePrompt(name, key, price, x, z)
+    local station = part(town,name,Vector3.new(3,.5,3),CFrame.new(x,.25,z),{67,104,142})
+    prompt(station, 'Buy $'..price, function(player)
+        local u = upgrades[player]
+        if u and not u[key] and buy(player,price) then
+            u[key] = true
+            player:SetAttribute('Cluckers_'..key,true)
+        end
+    end)
+end
+upgradePrompt('Speed','speed',30,19,-3)
+upgradePrompt('Armor','armor',40,19,5)
+upgradePrompt('Roof Plunger','roof',60,19,13)
+
+-- A small claimable neighborhood. Purchases use earned cash only.
+for i, spot in {{-48,-48},{-48,48},{48,-48},{48,48}} do
+    local x,z = spot[1],spot[2]
+    local plot = Instance.new('Folder', town)
+    plot.Name = 'House '..i
+    local body = part(plot,'House',Vector3.new(16,8,12),CFrame.new(x,4,z),{216,186,148})
+    body.Material = Enum.Material.Brick
+    table.insert(blockers,body)
+    local roof = part(plot,'Roof',Vector3.new(17,1,13),CFrame.new(x,8.5,z),{88,54,53})
+    roof.Material = Enum.Material.Slate
+    for _,dx in {-5,5} do
+        local pane = part(plot,'Window',Vector3.new(3,3,.2),CFrame.new(x+dx,4,z+6.08),{118,178,194})
+        pane.Material = Enum.Material.Glass
+    end
+    local claim = part(plot,'House '..i,Vector3.new(3,.35,3),CFrame.new(x,0.2,z+9),{39,121,114})
+    local decor = part(plot,'Decor',Vector3.new(3,.35,3),CFrame.new(x+7,.2,z+10),{114,85,147})
+    local coop = part(plot,'Backyard Coop',Vector3.new(3,.35,3),CFrame.new(x-7,.2,z+11),{150,94,49})
+    local h = {plot=plot}
+    prompt(claim,'Claim for $50',function(player)
+        if h.owner or houseFor[player] or not buy(player,50) then return end
+        h.owner, houseFor[player] = player,h
+        plot:SetAttribute('Owner',player.Name)
+        claim.Color = Color3.fromRGB(231,182,68)
+    end)
+    h.claim = claim
+    local function furnishing(promptPart, text, field, price, xOffset, zOffset, color)
+        prompt(promptPart,text,function(player)
+            if h.owner ~= player or h[field] or not buy(player,price) then return end
+            h[field] = part(plot,field,Vector3.new(4,2.8,3),CFrame.new(x+xOffset,1.4,z+zOffset),color)
+            h[field].Material = Enum.Material.WoodPlanks
+            h[field].CanCollide = false
+            if field == 'coop' then chicken(x+xOffset+2,z+zOffset+3,h) end
+        end)
+    end
+    furnishing(decor,'Furnish yard for $25','decor',25,6,15,{149,85,142})
+    furnishing(coop,'Build coop for $45','coop',45,-7,15,{176,104,52})
+end
+local pad = part(town,'Car Pickup',Vector3.new(6,1,6),CFrame.new(-10,.5,0),{28,133,124})
+sign(pad,'Get a car | Move to drive')
+local replicated = game:GetService('ReplicatedStorage')
+local drive = Instance.new('RemoteEvent',replicated)
+drive.Name = 'CluckersDrive'
+local fire = Instance.new('RemoteEvent',replicated)
+fire.Name = 'CluckersFire'
+prompt(pad,'Get car',function(player)
+    local humanoid = player.Character and player.Character:FindFirstChildOfClass('Humanoid')
+    if not humanoid or humanoid.Health <= 0 then return end
+    local cf
+    for _, z in {-9, -20, -31, 10, 21, 32} do
+        for _, x in {4, -5} do
+            local candidate = CFrame.new(x, 1.5, z)
+            local clear = true
+            for owner, car in cars do
+                if owner ~= player and (car.model:GetPivot().Position - candidate.Position).Magnitude < 11 then
+                    clear = false
+                    break
+                end
+            end
+            if clear then cf = candidate; break end
+        end
+        if cf then break end
+    end
+    if not cf then return end
+    if cars[player] then cars[player].model:Destroy() end
+    local model = Instance.new('Model',town)
+    model.Name = player.Name..' Car'
+    local body = part(model,'Chassis',Vector3.new(5,1.4,8),cf,{35,145,156})
+    model.PrimaryPart = body
+    part(model,'Canopy',Vector3.new(4,1.1,4),cf*CFrame.new(0,1.1,-.3),{132,205,222}).CanCollide = false
+    for _,x in {-2.45,2.45} do
+        for _,z in {-2.6,2.6} do
+            part(model,'Tire',Vector3.new(.8,1.8,1.8),cf*CFrame.new(x,-.45,z),{30,30,34},Enum.PartType.Cylinder).CanCollide = false
+        end
+    end
+    local seat = Instance.new('Seat',model)
+    seat.Anchored, seat.Transparency, seat.CanCollide = true, 1, false
+    seat.CFrame = cf*CFrame.new(-1.05,1.5,.55)
+    seat:SetAttribute('CluckersSeat','Driver')
+    local passenger = Instance.new('Seat',model)
+    passenger.Anchored, passenger.Transparency, passenger.CanCollide = true, 1, false
+    passenger.CFrame = cf*CFrame.new(1.05,1.5,.55)
+    passenger:SetAttribute('CluckersSeat','Gunner')
+    prompt(passenger,'Ride shotgun',function(rider)
+        local h = rider.Character and rider.Character:FindFirstChildOfClass('Humanoid')
+        if rider ~= player and h and h.Health > 0 and not h.SeatPart and not passenger.Occupant then
+            passenger:Sit(h)
+        end
+    end)
+    local turret = part(model,'Toy Plunger Mount',Vector3.new(2.5,.55,.55),cf*CFrame.new(0,1.97,-1.6),{192,70,57},Enum.PartType.Cylinder)
+    turret.CanCollide = false
+    turret.CFrame *= CFrame.Angles(0,math.pi/2,0)
+    local car = {model=model,seat=seat,passenger=passenger,turret=turret,speed=0,throttle=0,turn=0,last=0}
+    cars[player] = car
+    seat:GetPropertyChangedSignal('Occupant'):Connect(function()
+        if cars[player] ~= car then return end
+        car.speed, car.throttle, car.turn, car.last = 0, 0, 0, 0
+        local occupant = seat.Occupant
+        if occupant and occupant.Parent ~= player.Character then
+            local weld = seat:FindFirstChild('SeatWeld')
+            if weld then weld:Destroy() end
+            occupant.Sit = false
+        end
+    end)
+    seat:Sit(humanoid)
+end)
+drive.OnServerEvent:Connect(function(player, throttle, turn)
+    local c = cars[player]
+    if not c or not c.seat.Occupant or c.seat.Occupant.Parent ~= player.Character then return end
+    if (throttle ~= -1 and throttle ~= 0 and throttle ~= 1) or (turn ~= -1 and turn ~= 0 and turn ~= 1) then return end
+    c.throttle,c.turn,c.last = throttle,turn,os.clock()
+end)
+fire.OnServerEvent:Connect(function(player, target)
+    if typeof(target) ~= 'Vector3' then return end
+    local char = player.Character
+    local hum = char and char:FindFirstChildOfClass('Humanoid')
+    if not hum or hum.Health <= 0 or not hum.SeatPart then return end
+    local car, delay
+    for owner, c in cars do
+        if hum.SeatPart == c.passenger and c.passenger.Occupant == hum then
+            car, delay = c,.65
+            break
+        elseif owner == player and hum.SeatPart == c.seat and c.seat.Occupant == hum and upgrades[player] and upgrades[player].roof then
+            car, delay = c,1.2
+            break
+        end
+    end
+    if not car then return end
+    local now = os.clock()
+    if now < (lastShot[player] or 0) then return end
+    local origin = car.turret.Position + Vector3.new(0,.55,0)
+    local delta = target-origin
+    local mag = delta.Magnitude
+    if not (mag > .1 and mag < 1e5) then return end
+    lastShot[player] = now + delay
+    local exclude = {car.model,char}
+    local other = car.seat.Occupant == hum and car.passenger.Occupant or car.seat.Occupant
+    if other then table.insert(exclude,other.Parent) end
+    local params = RaycastParams.new()
+    params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Exclude,exclude
+    local result = workspace:Raycast(origin,delta.Unit*math.min(mag,90),params)
+    local finish = result and result.Position or origin + delta.Unit*math.min(mag,90)
+    local length = (finish-origin).Magnitude
+    if length > .05 then
+        local tracer = part(town,'Toy Plunger Trail',Vector3.new(.12,.12,length),CFrame.lookAt((origin+finish)*.5,finish),{255,127,86})
+        tracer.Material, tracer.CanCollide, tracer.CanTouch, tracer.CanQuery = Enum.Material.Neon,false,false,false
+        game:GetService('Debris'):AddItem(tracer,.13)
+    end
+    if not result then return end
+    local hit = result.Instance
+    if chickens[hit] then popChicken(hit); return end
+    if chickens[hit.Parent] then popChicken(hit.Parent); return end
+    for victim, c in cars do
+        if c ~= car and hit:IsDescendantOf(c.model) then
+            local driver = c.seat.Occupant
+            if driver and driver.Parent == victim.Character and now >= (c.nextSpill or 0) then
+                c.nextSpill = now + 3
+                spillCash(victim,finish,upgrades[victim] and upgrades[victim].armor)
+            end
+            return
+        end
+    end
+    local model = hit:FindFirstAncestorOfClass('Model')
+    local victim = model and Players:GetPlayerFromCharacter(model)
+    if victim and victim ~= player and victim:GetAttribute('CluckersSpillUntil') == nil then
+        victim:SetAttribute('CluckersSpillUntil',true)
+        spillCash(victim,finish,false)
+        task.delay(3,function() if victim.Parent then victim:SetAttribute('CluckersSpillUntil',nil) end end)
+    end
+end)
+local function addPlayer(player)
+    if upgrades[player] then return end
+    upgrades[player] = {}
+    local stats = Instance.new('Folder',player)
+    stats.Name = 'leaderstats'
+    for _, name in {'Cash','Drumsticks'} do Instance.new('IntValue',stats).Name = name end
+end
+Players.PlayerAdded:Connect(addPlayer)
+for _, player in Players:GetPlayers() do addPlayer(player) end
+Players.PlayerRemoving:Connect(function(player)
+    if cars[player] then cars[player].model:Destroy(); cars[player] = nil end
+    upgrades[player],lastShot[player] = nil,nil
+    local h = houseFor[player]
+    if not h then return end
+    houseFor[player],h.owner = nil,nil
+    h.plot:SetAttribute('Owner',nil)
+    h.claim.Color = Color3.fromRGB(39,121,114)
+    if h.decor then h.decor:Destroy(); h.decor = nil end
+    if h.coop then h.coop:Destroy(); h.coop = nil end
+    for p,d in chickens do
+        if d.house == h then chickens[p] = nil; p:Destroy() end
+    end
+end)
+local tickTime = 0
+RunService.Heartbeat:Connect(function(dt)
+    tickTime += dt
+    if tickTime<.04 then return end
+    dt = math.min(tickTime,.1)
+    tickTime = 0
+    local now = os.clock()
+    for p, d in chickens do
+        p.Position = d.home + Vector3.new(math.sin(now*1.15+d.phase)*3,0,math.cos(now*.72+d.phase)*2)
+        d.crest.Position = p.Position+Vector3.new(0,.92,0)
+    end
+    for player,c in cars do
+        if c.seat.Occupant and c.seat.Occupant.Parent == player.Character then
+            local active = now-c.last<.45
+            local target = (active and c.throttle or 0)*(upgrades[player] and upgrades[player].speed and 36 or 24)
+            c.speed += math.clamp(target-c.speed,-48*dt,48*dt)
+            local steer = active and c.turn or 0
+            local cf = c.model:GetPivot()*CFrame.Angles(0,-steer*math.clamp(c.speed/8,-1,1)*1.8*dt,0)*CFrame.new(0,0,-c.speed*dt)
+            local chassis = c.model.PrimaryPart
+            local otherChassis, owners = table.clone(blockers), {}
+            for owner, other in cars do
+                if owner ~= player then
+                    local targetPart = other.model.PrimaryPart
+                    table.insert(otherChassis, targetPart)
+                    owners[targetPart] = owner
+                end
+            end
+            local blocked = math.abs(cf.X)>=113 or math.abs(cf.Z)>=113
+            if not blocked and #otherChassis > 0 then
+                local overlap = OverlapParams.new()
+                overlap.FilterType = Enum.RaycastFilterType.Include
+                overlap.FilterDescendantsInstances = otherChassis
+                overlap.MaxParts = 1
+                local hit = workspace:GetPartBoundsInBox(cf, chassis.Size - Vector3.new(.2, 0, .2), overlap)[1]
+                blocked = hit ~= nil
+                if hit and owners[hit] and math.abs(c.speed) >= 12 then
+                    local victim = owners[hit]
+                    local other = cars[victim]
+                    local occupant = other.seat.Occupant
+                    if occupant and occupant.Parent == victim.Character and now >= (other.nextSpill or 0) then
+                        other.nextSpill = now + 5
+                        local cash = victim.leaderstats.Cash
+                        local divisor = upgrades[victim] and upgrades[victim].armor and 10 or 5
+                        if cash.Value > 0 then cash.Value -= math.max(1,math.floor(cash.Value/divisor)) end
+                    end
+                end
+            end
+            if blocked then c.speed = 0 else c.model:PivotTo(cf) end
+            local pos = c.model:GetPivot().Position
+            if math.abs(c.speed)>5 then
+                for p,d in chickens do
+                    if (p.Position-pos).Magnitude<4.5 then
+                        popChicken(p)
+                    end
+                end
+            end
+            for p,take in loot do if (p.Position-pos).Magnitude<5 then take(player) end end
+            if math.abs(pos.X)<8 and math.abs(pos.Z-48)<7 then sell(player) end
+        else c.speed = 0; c.last = 0 end
+    end
+end)

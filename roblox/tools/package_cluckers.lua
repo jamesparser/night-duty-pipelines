@@ -1,0 +1,47 @@
+-- Preserve the full Roblox DataModel; replace only content owned by this build.
+local fs = require('@lune/fs')
+local roblox = require('@lune/roblox')
+local compile = require('@lune/luau').compile
+local args = require('@lune/process').args
+local basePath, xmlPath, outputPath = args[1],args[2],args[3]
+assert(basePath and xmlPath and outputPath, 'usage: lune run tools/package_cluckers.lua baseplate.bin place.rbxlx release.rbxl')
+local base = roblox.deserializePlace(fs.readFile(basePath))
+local authored = roblox.deserializePlace(fs.readFile(xmlPath))
+local ws = assert(base:FindFirstChildOfClass('Workspace'))
+local authoredWs = assert(authored:FindFirstChildOfClass('Workspace'))
+assert(ws:FindFirstChildOfClass('Terrain'),'baseplate lacks Terrain')
+for _, name in {'Baseplate','ArenaWallN','ArenaWallS','SpawnLocation'} do
+    local old = ws:FindFirstChild(name)
+    if old then old:Destroy() end
+end
+local spawn = assert(authoredWs:FindFirstChildOfClass('SpawnLocation'))
+spawn:Clone().Parent = ws
+local function install(target, script)
+    local prior = target:FindFirstChild(script.Name)
+    if prior then prior:Destroy() end
+    assert(#compile(script.Source) > 0)
+    script:Clone().Parent = target
+end
+local server = assert(authored:FindFirstChildOfClass('ServerScriptService'):FindFirstChild('Cluckers'))
+install(base:GetService('ServerScriptService'),server)
+local client = assert(authored:FindFirstChildOfClass('StarterPlayer'):FindFirstChildOfClass('StarterPlayerScripts'):FindFirstChild('CluckersDrive'))
+local basePlayer = base:GetService('StarterPlayer')
+local scripts = basePlayer:FindFirstChildOfClass('StarterPlayerScripts')
+if not scripts then
+    scripts = roblox.Instance.new('StarterPlayerScripts')
+    scripts.Parent = basePlayer
+end
+install(scripts,client)
+local function validate(binary)
+    local model = roblox.deserializePlace(binary)
+    local count = #model:GetChildren()
+    assert(count >= 40,'incomplete service tree')
+    assert(model.Workspace:FindFirstChildOfClass('Terrain'),'missing terrain')
+    assert(model.Workspace:FindFirstChildOfClass('SpawnLocation'),'missing spawn')
+    assert(model.ServerScriptService.Cluckers.Source == server.Source,'server script mismatch')
+    assert(model.StarterPlayer.StarterPlayerScripts.CluckersDrive.Source == client.Source,'client script mismatch')
+    print(string.format('verified %d services, Terrain, spawn and both Luau sources (%d bytes)',count,#binary))
+end
+local binary = roblox.serializePlace(base)
+validate(binary)
+fs.writeFile(outputPath,binary)
