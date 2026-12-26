@@ -39,6 +39,27 @@ methods.FindFirstChildWhichIsA = methods.FindFirstChildOfClass
 function methods:IsA(class) return self.ClassName == class end
 function methods:SetAttribute(k,v) self._attrs[k]=v end
 function methods:GetAttribute(k) return self._attrs[k] end
+function methods:GetPropertyChangedSignal(key)
+    local field = '_changed_'..key
+    if not rawget(self,field) then self[field] = signal() end
+    return self[field]
+end
+function methods:Sit(humanoid)
+    self.Occupant, humanoid.SeatPart = humanoid,self
+    self:GetPropertyChangedSignal('Occupant'):emit()
+end
+function methods:GetPivot() return self.PrimaryPart.CFrame end
+function methods:PivotTo(next)
+    local prior = self:GetPivot()
+    for _, child in self._children do
+        if child.CFrame then child.CFrame = next*prior:ToObjectSpace(child.CFrame) end
+    end
+end
+function methods:Destroy()
+    local parent = self.Parent
+    if parent then table.remove(parent._children,assert(table.find(parent._children,self))) end
+    rawset(self,'Parent',nil)
+end
 local function new(class,parent)
     local x = setmetatable({_children={},_attrs={},ClassName=class,Name=class},mt)
     x.Parent = parent
@@ -56,10 +77,24 @@ run.Heartbeat, run.RenderStepped = signal(),signal()
 local spawn = new('SpawnLocation',workspace)
 local replicated = new('ReplicatedStorage')
 local input = {TouchEnabled=false}
+local debris = {AddItem=function() end}
+local closest, rayHit, rayCount
+rayCount = 0
+function workspace:GetPartBoundsInBox(_,_,params)
+    return closest and table.find(params.FilterDescendantsInstances,closest) and {closest} or {}
+end
+function workspace:Raycast()
+    rayCount += 1
+    if rayHit then return {Instance=rayHit,Position=rayHit.Position} end
+end
 local services = {Players=players,RunService=run,ReplicatedStorage=replicated,Lighting=new('Lighting'),
-    ContextActionService={},UserInputService=input}
+    ContextActionService={},UserInputService=input,Debris=debris}
 local env = {Instance={new=new},game={GetService=function(_,n) return assert(services[n],n) end},workspace=workspace,
+    RaycastParams={new=function() return {} end},OverlapParams={new=function() return {} end},task={delay=function() end},
     require=function() return {GetControls=function() return {} end} end}
+-- CFrame.lookAt is used by the gameplay tracer. The Roblox ray itself is stubbed above.
+local hostTypeof = typeof
+env.typeof = function(v) return hostTypeof(v) end
 for _, k in {'Vector3','Vector2','CFrame','UDim','UDim2','Color3','Enum'} do env[k] = roblox[k] end
 local function eval(src, name)
     luau.load(src,{debugName=name,environment=env,injectGlobals=true})()
@@ -110,3 +145,81 @@ players.LocalPlayer = setmetatable({_children={mobileGui,scripts},_attrs={}},mt)
 eval(source,'client touch')
 assert(mobileGui.CluckersHud.TownMap.AnchorPoint.Y == 0)
 print('map smoke passed: three roads, seven landmarks, cash HUD, heading, respawn, and touch placement')
+
+local town = assert(workspace['Cluckers Town'])
+local pad = assert(town['Car Pickup'])
+local function addDriver(name)
+    local driver = named('Player',players,name)
+    driver.Character = new('Model',workspace)
+    local driverRoot = named('Part',driver.Character,'HumanoidRootPart')
+    local hum = new('Humanoid',driver.Character)
+    hum.Health = 100
+    driverRoot.CFrame = pad.CFrame
+    players.PlayerAdded:emit(driver)
+    driver.leaderstats.Cash.Value, driver.leaderstats.Drumsticks.Value = 100,0
+    return driver,driverRoot,hum
+end
+local driver,_,driverHum = addDriver('Driver')
+local passenger,passengerRoot,passengerHum = addDriver('Passenger')
+local rival,_,rivalHum = addDriver('Rival')
+pad.ProximityPrompt.Triggered:emit(driver)
+pad.ProximityPrompt.Triggered:emit(rival)
+local car, otherCar = assert(town['Driver Car']),assert(town['Rival Car'])
+assert(driverHum.SeatPart:GetAttribute('CluckersSeat')=='Driver')
+assert(rivalHum.SeatPart:GetAttribute('CluckersSeat')=='Driver')
+assert((car:GetPivot().Position-otherCar:GetPivot().Position).Magnitude>=11)
+assert(car.Chassis.Transparency==1 and car.Chassis.CanCollide~=false)
+local trimCounts = {}
+for _, child in car:GetChildren() do
+    if child.CanQuery==false then
+        assert(child.CanTouch==false and child.CanCollide==false)
+        trimCounts[child.Name]=(trimCounts[child.Name] or 0)+1
+    end
+end
+assert(trimCounts['Wheel rim']==4 and trimCounts['Headlamp']==2 and trimCounts['Sloped glazing']==2)
+local gunnerSeat
+for _, child in car:GetChildren() do
+    if child:GetAttribute('CluckersSeat')=='Gunner' then gunnerSeat=child end
+end
+assert(gunnerSeat)
+passengerRoot.CFrame = gunnerSeat.CFrame
+gunnerSeat.ProximityPrompt.Triggered:emit(passenger)
+assert(gunnerSeat.Occupant==passengerHum and passengerHum.SeatPart==gunnerSeat)
+local chicken = assert(town.Chicken)
+local function nearestChicken()
+    for _, bird in town:GetChildren() do
+        if bird.Name=='Chicken' and (bird.Position-car:GetPivot().Position).Magnitude<35 then return bird end
+    end
+end
+chicken = assert(nearestChicken())
+assert(chicken.Beak.CanQuery and chicken.Eye.CanQuery==false and #chicken:GetChildren()==12)
+local oldBeak = chicken.Beak.CFrame
+run.Heartbeat:emit(.05)
+assert(chicken.Beak.CFrame ~= oldBeak and (chicken.Beak.Position-chicken.Position).Magnitude < 2)
+local drive, fire = replicated.CluckersDrive.OnServerEvent,replicated.CluckersFire.OnServerEvent
+local start = car:GetPivot().Position
+-- A passenger cannot steer the driver's car. The driver can drive it.
+drive:emit(passenger,1,0)
+run.Heartbeat:emit(.1)
+assert((car:GetPivot().Position-start).Magnitude<.001)
+drive:emit(driver,1,0)
+for _ = 1,3 do run.Heartbeat:emit(.1) end
+assert(car:GetPivot().Position.Z<start.Z)
+closest = otherCar.Chassis
+run.Heartbeat:emit(.1)
+closest = nil
+assert(rival.leaderstats.Cash.Value==80 and driver.leaderstats.Cash.Value==100 and passenger.leaderstats.Cash.Value==100)
+assert(not town['Dropped Cash'],'crashes must not reward the attacker')
+rayHit = chicken.Beak
+fire:emit(driver,chicken.Beak.Position)
+assert(rayCount==0,'driver has not bought a mount')
+fire:emit(passenger,chicken.Beak.Position)
+assert(rayCount==1 and not chicken.Parent)
+local loot = assert(town.Drumstick)
+passengerRoot.CFrame = loot.CFrame
+loot.ProximityPrompt.Triggered:emit(passenger)
+assert(passenger.leaderstats.Drumsticks.Value==1 and not loot.Parent)
+passengerRoot.CFrame = town['KFS Sell Bay'].CFrame
+town['KFS Sell Bay'].ProximityPrompt.Triggered:emit(passenger)
+assert(passenger.leaderstats.Drumsticks.Value==0 and passenger.leaderstats.Cash.Value==110)
+print('co-op logic smoke passed: separated chassis and trim, car spawns, gunner-only pickup shot, victim-only crash debit, and KFS sale')

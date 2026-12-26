@@ -377,8 +377,16 @@ class BrowserOSStudioHelper(BrowserHelper):
         """Focus+select the nth contenteditable, then type with CDP Input.insertText.
         Input.insertText is browser-level, so it works even when page-context
         execCommand runs in a stale execution context."""
-        sel = self._js("""(() => {const ce=[...document.querySelectorAll('[contenteditable="true"]')];
+        # A background Studio tab can expose the editor in the DOM while
+        # silently dropping Input.insertText. Enable focus on this CDP session.
+        self._call('Emulation.setFocusEmulationEnabled', {'enabled': True})
+        self._call('Page.setWebLifecycleState', {'state': 'active'})
+        if self._js("!document.querySelector('ytcp-uploads-dialog [contenteditable=true]')?.getBoundingClientRect().width"):
+            self._call('Emulation.setDeviceMetricsOverride', {'width': 1298, 'height': 775,
+                                                            'deviceScaleFactor': 1, 'mobile': False})
+        sel = self._js("""(() => {const ce=[...document.querySelectorAll('ytcp-uploads-dialog [contenteditable="true"]')];
             const e=ce[%d]; if(!e) return 'none'; e.focus();
+            if(document.activeElement !== e) return 'no-focus';
             const r=document.createRange(); r.selectNodeContents(e);
             const s=getSelection(); s.removeAllRanges(); s.addRange(r);
             return 'ok';})()""" % idx)
@@ -386,27 +394,23 @@ class BrowserOSStudioHelper(BrowserHelper):
             return ''
         self._call('Input.insertText', {'text': text})
         time.sleep(0.6)
-        return self._js("""(() => {const ce=[...document.querySelectorAll('[contenteditable="true"]')];
-            return ce[%d] ? (ce[%d].innerText||'').slice(0,90) : '';})()""" % (idx, idx)) or ''
+        return self._js("""(() => {const ce=[...document.querySelectorAll('ytcp-uploads-dialog [contenteditable="true"]')];
+            return ce[%d] ? (ce[%d].innerText||'').trim() : '';})()""" % (idx, idx)) or ''
 
     def set_fields(self, title: str, description: str, language: str):
-        self.last_title = title
+        self.last_title = title[:100].strip()
         got = ''
         for _attempt in range(6):
-            try:
-                got = self._write_ce(0, title[:100])
-            except Exception:
-                got = ''
-            if title[:20].lower() in (got or '').lower():
+            got = self._write_ce(0, self.last_title)
+            if got == self.last_title:
                 break
             time.sleep(1.2)
-        if title[:20].lower() not in (got or '').lower():
-            raise RuntimeError('Studio title did not take (showing: %r)' % (got or '')[:50])
+        if got != self.last_title:
+            raise RuntimeError(f'Studio title did not take (showing: {got[:100]!r})')
         if description:
-            try:
-                self._write_ce(1, description[:4900])
-            except Exception:
-                pass
+            want = description[:4900].strip()
+            if self._write_ce(1, want) != want:
+                raise RuntimeError('Studio description did not take; reconcile the existing draft')
         self._js("""(() => {const rs=[...document.querySelectorAll('tp-yt-paper-radio-button')];
             const t=rs.find(e=>/not made for kids/i.test(e.innerText||''));
             if(t && t.getAttribute('aria-checked')!=='true') t.click(); return 'kids';})()""")
@@ -436,16 +440,28 @@ class BrowserOSStudioHelper(BrowserHelper):
         if not self._deep_click('#done-button'):
             raise RuntimeError('Studio Publish button missing')
 
+    def draft_url(self):
+        """Read the exact video ID from the active wizard, never a list row."""
+        return self._js(r"""(() => {
+            for (const a of document.querySelectorAll('ytcp-uploads-dialog a[href]')) {
+                if (a.hostname === 'youtu.be' && /^\/[A-Za-z0-9_-]{11}$/.test(a.pathname))
+                    return 'https://www.youtube.com/watch?v=' + a.pathname.slice(1);
+            }
+            return null;
+        })()""")
+
     def wait_for_url(self, timeout_s: float = 600.0):
         end = time.monotonic() + timeout_s
         while time.monotonic() < end:
             try:
-                url = self._js("""(() => {
-                    const ok = v => v && /(youtu\.be\/|youtube\.com\/(shorts|watch))/.test(v);
-                    for (const a of document.querySelectorAll('a[href]')) if (ok(a.href)) return a.href;
-                    for (const i of document.querySelectorAll('input[value]')) if (ok(i.value)) return i.value;
-                    const m = document.body.innerText.match(/https:\\/\\/youtu\\.be\\/[A-Za-z0-9_-]{6,}/);
-                    return m ? m[0] : '';
+                url = self._js(r"""(() => {
+                    for (const a of document.querySelectorAll('ytcp-uploads-dialog a[href], ytcp-video-share-dialog a[href]')) {
+                        if (a.hostname === 'youtu.be' && /^\/[A-Za-z0-9_-]{11}$/.test(a.pathname)) return a.href;
+                        if ((a.hostname === 'youtube.com' || a.hostname === 'www.youtube.com') &&
+                            (/^\/shorts\/[A-Za-z0-9_-]{11}$/.test(a.pathname) ||
+                             (a.pathname === '/watch' && /^[A-Za-z0-9_-]{11}$/.test(new URL(a.href).searchParams.get('v') || '')))) return a.href;
+                    }
+                    return '';
                 })()""")
                 if url:
                     return url.split('&')[0]
@@ -484,7 +500,7 @@ class BrowserOSStudioHelper(BrowserHelper):
                     status = player.get('playabilityStatus', {})
                     if (status.get('status') == 'OK' and details.get('isPrivate') is False
                             and meta.get('isUnlisted') is False
-                            and (not title or details.get('title', '').startswith(title))):
+                            and (not title or details.get('title') == title)):
                         return True
                     if (details.get('isPrivate') is True or meta.get('isUnlisted') is True
                             or status.get('status') in {'UNPLAYABLE', 'ERROR'}):
@@ -501,7 +517,7 @@ class BrowserOSStudioHelper(BrowserHelper):
                 return row ? row.innerText : '';
             })()""" % json.dumps(video_id)) or ''
             labels = {line.strip() for line in row.splitlines()}
-            return {'Public', 'Published'} <= labels and (not title or title in row)
+            return {'Public', 'Published'} <= labels and (not title or title in labels)
         except Exception:
             return False
 

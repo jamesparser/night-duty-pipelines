@@ -2,8 +2,8 @@ local Players = game:GetService('Players')
 local RunService = game:GetService('RunService')
 local town = Instance.new('Folder', workspace)
 town.Name = 'Cluckers Town'
-local function part(parent, name, size, cf, color, shape)
-    local p = Instance.new('Part')
+local function part(parent, name, size, cf, color, shape, className)
+    local p = Instance.new(className or 'Part')
     p.Name, p.Size, p.CFrame, p.Color = name, size, cf, Color3.fromRGB(table.unpack(color))
     p.Anchored = true
     if shape then p.Shape = shape end
@@ -146,27 +146,42 @@ local function spillCash(victim, pos, armored)
     task.delay(30,function() loot[bundle] = nil; bundle:Destroy() end)
 end
 local function chicken(x,z,house)
-    local p = part(town,'Chicken',Vector3.new(2.6,2.2,2),CFrame.new(x,1.2,z),{255,243,210},Enum.PartType.Ball)
-    p.CanCollide = false
-    local a = Instance.new('Attachment',p)
-    a.Position = Vector3.new(0,.85,0)
-    local crest = part(p,'Comb',Vector3.new(.65,.6,.6),p.CFrame*a.CFrame,{235,72,65},Enum.PartType.Ball)
-    crest.CanCollide = false
-    chickens[p] = {home=p.Position, phase=math.random()*6.28, crest=crest, house=house}
+    local ivory, tan, amber = {255,243,215},{228,204,163},{247,166,64}
+    local p = part(town,'Chicken',Vector3.new(2.35,1.5,1.72),CFrame.new(x,1.16,z),ivory,Enum.PartType.Ball)
+    p.CanCollide, p.CanTouch = false,false
+    local pieces = {}
+    local function feather(name,size,offset,color,tilt,queryable)
+        local cf = CFrame.new(offset)*CFrame.Angles(0,0,tilt or 0)
+        local visual = part(p,name,size,p.CFrame*cf,color,Enum.PartType.Ball)
+        visual.CanCollide, visual.CanTouch, visual.CanQuery = false,false,queryable == true
+        table.insert(pieces,{visual,cf})
     end
-    local function popChicken(p)
-        local d = chickens[p]
-        if not d then return end
-        chickens[p] = nil
-        drop(p.Position + Vector3.new(0,0,-2))
-        p:Destroy()
-        local house, owner = d.house, d.house and d.house.owner
-        task.delay(9,function()
-            if not house or (house.owner == owner and house.coop) then
-                chicken(d.home.X,d.home.Z,house)
-            end
-        end)
+    feather('Head',Vector3.new(1,1,.88),Vector3.new(.9,.62,0),ivory,0,true)
+    feather('Beak',Vector3.new(.58,.28,.34),Vector3.new(1.46,.53,0),amber,0,true)
+    for _, s in {-1,1} do
+        feather('Wing',Vector3.new(1.48,.69,.28),Vector3.new(-.15,.03,.79*s),tan,.17,true)
+        feather('Eye',Vector3.new(.155,.17,.08),Vector3.new(1.04,.76,.42*s),{30,24,20})
+        feather('Foot',Vector3.new(.55,.16,.2),Vector3.new(.23,-.91,.34*s),amber)
     end
+    for i = 0,2 do
+        feather('Comb',Vector3.new(.28,.43,.22),Vector3.new(.58+.22*i,1.13-.035*i,0),{220,54,57})
+    end
+    feather('Tail',Vector3.new(1.05,.43,.55),Vector3.new(-.99,.42,0),tan,-.76,true)
+    chickens[p] = {home=p.Position, phase=math.random()*6.28, pieces=pieces, house=house}
+end
+local function popChicken(p)
+    local d = chickens[p]
+    if not d then return end
+    chickens[p] = nil
+    drop(p.Position + Vector3.new(0,0,-2))
+    p:Destroy()
+    local house, owner = d.house, d.house and d.house.owner
+    task.delay(9,function()
+        if not house or (house.owner == owner and house.coop) then
+            chicken(d.home.X,d.home.Z,house)
+        end
+    end)
+end
 for z=-104,104,13 do
     if math.abs(z)>15 and math.abs(z-48)>12 then chicken(z%3*4-4,z) end
 end
@@ -258,14 +273,46 @@ prompt(pad,'Get car',function(player)
     if cars[player] then cars[player].model:Destroy() end
     local model = Instance.new('Model',town)
     model.Name = player.Name..' Car'
-    local body = part(model,'Chassis',Vector3.new(5,1.4,8),cf,{35,145,156})
+    local paint, dark, rim = {31,139,151},{31,36,42},{191,204,210}
+    local body = part(model,'Chassis',Vector3.new(5,1.4,8),cf,paint)
+    body.Transparency = 1 -- sole gameplay collision/query envelope
     model.PrimaryPart = body
-    part(model,'Canopy',Vector3.new(4,1.1,4),cf*CFrame.new(0,1.1,-.3),{132,205,222}).CanCollide = false
-    for _,x in {-2.45,2.45} do
+    local function trim(name,size,localCF,color,material,shape,className)
+        local p = part(model,name,size,cf*localCF,color,shape,className)
+        p.Material = material
+        p.CanCollide, p.CanTouch, p.CanQuery = false,false,false
+        return p
+    end
+    local function solid(name,size,x,y,z,color,material,shape)
+        return trim(name,size,CFrame.new(x,y,z),color,material,shape)
+    end
+    local metal, glass, rubber, neon = Enum.Material.Metal, Enum.Material.Glass, Enum.Material.Rubber, Enum.Material.Neon
+    local cylinder = Enum.PartType.Cylinder
+    solid('Rally body',Vector3.new(4.65,.98,5.25),0,-.07,0,paint,metal)
+    for _, signZ in {-1,1} do
+        trim('Tapered end',Vector3.new(4.46,.82,1.42),CFrame.new(0,-.12,signZ*3.27)*CFrame.Angles(0,signZ==-1 and 0 or math.pi,0),paint,metal,nil,'WedgePart')
+        solid('Bumper',Vector3.new(4.4,.38,.21),0,-.39,signZ*3.83,dark,rubber)
+    end
+    solid('Painted roof',Vector3.new(3.73,.22,2.15),0,1.5,.27,paint,metal)
+    for _, signZ in {-1,1} do
+        local p = trim('Sloped glazing',Vector3.new(3.65,.082,1.43),CFrame.new(0,.96,.3+signZ*1.49)*CFrame.Angles(signZ*.69,0,0),{66,117,135},glass)
+        p.Transparency, p.Reflectance = .27,.12
+    end
+    for _,x in {-1,1} do
+        local pane = solid('Side glass',Vector3.new(.08,.61,2.08),1.78*x,1.075,.28,{66,117,135},glass)
+        pane.Transparency, pane.Reflectance = .39,.12
+        solid('Side mirror',Vector3.new(.42,.23,.31),2.02*x,1.04,-.87,dark,metal)
+        solid('Door sill',Vector3.new(.12,.28,3.02),2.36*x,-.3,.12,dark,metal)
+        solid('Headlamp',Vector3.new(.91,.31,.13),1.46*x,-.08,-3.83,{252,238,182},neon)
+        solid('Tail lamp',Vector3.new(.86,.26,.13),1.46*x,-.08,3.83,{230,53,55},neon)
         for _,z in {-2.6,2.6} do
-            part(model,'Tire',Vector3.new(.8,1.8,1.8),cf*CFrame.new(x,-.45,z),{30,30,34},Enum.PartType.Cylinder).CanCollide = false
+            solid('Tire',Vector3.new(.8,1.8,1.8),2.27*x,-.41,z,dark,rubber,cylinder)
+            solid('Wheel rim',Vector3.new(.09,1.16,1.16),2.69*x,-.41,z,rim,metal,cylinder)
+            solid('Hub',Vector3.new(.11,.45,.45),2.74*x,-.41,z,dark,metal,cylinder)
         end
     end
+    solid('Grille',Vector3.new(1.49,.24,.12),0,-.09,-3.84,dark,metal)
+    solid('Plate',Vector3.new(.82,.27,.09),0,-.12,3.86,{224,227,215},metal)
     local seat = Instance.new('Seat',model)
     seat.Anchored, seat.Transparency, seat.CanCollide = true, 1, false
     seat.CFrame = cf*CFrame.new(-1.05,1.5,.55)
@@ -392,8 +439,11 @@ RunService.Heartbeat:Connect(function(dt)
     tickTime = 0
     local now = os.clock()
     for p, d in chickens do
-        p.Position = d.home + Vector3.new(math.sin(now*1.15+d.phase)*3,0,math.cos(now*.72+d.phase)*2)
-        d.crest.Position = p.Position+Vector3.new(0,.92,0)
+        local phase = now*1.15+d.phase
+        local step = Vector3.new(math.sin(phase)*3,.05*math.sin(phase*8),math.cos(now*.72+d.phase)*2)
+        local yaw = math.atan2(math.sin(now*.72+d.phase)*1.44,math.cos(phase)*3.45)
+        p.CFrame = CFrame.new(d.home+step)*CFrame.Angles(0,yaw,0)
+        for _, piece in d.pieces do piece[1].CFrame = p.CFrame*piece[2] end
     end
     for player,c in cars do
         if c.seat.Occupant and c.seat.Occupant.Parent == player.Character then

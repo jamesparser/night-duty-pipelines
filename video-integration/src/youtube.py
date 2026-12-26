@@ -25,10 +25,10 @@ from urllib import request as urllib_request
 from urllib import error as urllib_error
 from urllib import parse as urllib_parse
 
-APPROVED_ACCOUNT_EMAIL = "publisher@example.invalid" 
+APPROVED_ACCOUNT_EMAIL = "publisher@example.invalid"
 APPROVED_CHANNEL_ID = "YOUR_CHANNEL_ID"
 APPROVED_CHANNEL_NAME_HINT = "Approved channel"
-AUTHUSER = 0 
+AUTHUSER = 0  # Set to the authorized BrowserOS account index.
 
 CONFIG_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "config", "youtube.json"
@@ -342,6 +342,7 @@ class YouTubeBrowserAdapter:
         if not os.path.isfile(video_path):
             return {"status": "error", "error": f"file not found: {video_path}",
                     "public_url": None}
+        draft_url = None
         try:
             self.helper.open_studio_upload()
             if self.helper.detect_captcha():
@@ -349,19 +350,26 @@ class YouTubeBrowserAdapter:
                         "error": "CAPTCHA/2FA wall: human intervention required",
                         "public_url": None}
             self.helper.select_file(video_path)
+            capture = getattr(self.helper, "draft_url", None)
+            if callable(capture):
+                try:
+                    draft_url = capture()
+                except Exception:
+                    pass  # metadata write can still proceed without a draft link
             self.helper.set_fields(title, description, language)
             self.helper.click_publish()
             url = self.helper.wait_for_url()
-        except HumanInterventionError as e:
-            return {"status": "ambiguous", "error": f"human intervention: {e}",
-                    "public_url": None}
+        except Exception as e:
+            return {"status": "ambiguous", "error": f"upload exception: {e}",
+                    "public_url": None, "receipt": {"via": "browseros-studio",
+                    "url": draft_url, "title": title, "status": "unverified"} if draft_url else None}
         if not url:
-            # Response lost mid-flow: outcome UNKNOWN, must reconcile.
             return {"status": "ambiguous",
                     "error": "no URL after publish click; outcome unknown",
-                    "public_url": None}
+                    "public_url": None, "receipt": {"via": "browseros-studio",
+                    "url": draft_url, "title": title, "status": "unverified"} if draft_url else None}
         return {"status": "success", "public_url": url,
-                "receipt": {"via": "browseros-studio", "url": url}}
+                "receipt": {"via": "browseros-studio", "url": url, "title": title}}
 
     def readback(self, public_url: str) -> bool:
         if self.helper is None:
@@ -380,6 +388,8 @@ class YouTubeBrowserAdapter:
             receipt = {}
         url = receipt.get("url") or last_public_url
         if url and urllib_parse.urlsplit(url).hostname in {"youtu.be", "youtube.com", "www.youtube.com"}:
+            if isinstance(receipt.get("title"), str) and receipt["title"].strip():
+                self.helper.last_title = receipt["title"][:100].strip()
             if self.helper.readback(url):
                 return {"exists": True, "url": url, "detail": "exact video verified Public and Published"}
             return {"exists": None, "detail": "existing YouTube video not yet verified public; do not re-upload"}
