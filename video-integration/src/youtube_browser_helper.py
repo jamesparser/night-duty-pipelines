@@ -20,7 +20,7 @@ from .youtube import APPROVED_ACCOUNT_EMAIL, APPROVED_CHANNEL_ID, AUTHUSER, Brow
 
 
 def _au(url: str) -> str:
-    """Pin the Studio session to the approved channel account."""
+    """Pin URLs to the app's configured Studio authuser index."""
     sep = "&" if "?" in url else "?"
     return f"{url}{sep}authuser={AUTHUSER}"
 
@@ -458,20 +458,50 @@ class BrowserOSStudioHelper(BrowserHelper):
         return None
 
     def readback(self, public_url: str) -> bool:
-        """Verify the upload is PUBLIC in the owner's Studio channel list.
-
-        YouTube's public oEmbed/watch endpoints 403 datacenter IPs, so the
-        destination's own content list is the authoritative readback: the row
-        must exist by title and be labelled Public.
-        """
-        title = getattr(self, 'last_title', None)
-        if not title:
+        """Verify the exact video, not just a title beside another public row."""
+        parsed = urllib.parse.urlsplit(public_url)
+        if parsed.hostname == 'youtu.be':
+            video_id = parsed.path.strip('/')
+        elif parsed.hostname in {'youtube.com', 'www.youtube.com'}:
+            video_id = (parsed.path.split('/')[-1] if parsed.path.startswith('/shorts/')
+                        else urllib.parse.parse_qs(parsed.query).get('v', [''])[0])
+        else:
             return False
+        if not re.fullmatch(r'[A-Za-z0-9_-]{11}', video_id):
+            return False
+        title = getattr(self, 'last_title', None)
+        try:
+            req = urllib.request.Request(f'https://www.youtube.com/watch?v={video_id}',
+                                         headers={'User-Agent': 'Mozilla/5.0'})
+            with urllib.request.urlopen(req, timeout=12) as response:
+                page = response.read().decode('utf-8', 'replace')
+            match = re.search(r'ytInitialPlayerResponse\s*=\s*', page)
+            if match:
+                player, _ = json.JSONDecoder().raw_decode(page[match.end():])
+                details = player.get('videoDetails', {})
+                meta = player.get('microformat', {}).get('playerMicroformatRenderer', {})
+                if details.get('videoId') == video_id:
+                    status = player.get('playabilityStatus', {})
+                    if (status.get('status') == 'OK' and details.get('isPrivate') is False
+                            and meta.get('isUnlisted') is False
+                            and (not title or details.get('title', '').startswith(title))):
+                        return True
+                    if (details.get('isPrivate') is True or meta.get('isUnlisted') is True
+                            or status.get('status') in {'UNPLAYABLE', 'ERROR'}):
+                        return False
+        except (OSError, ValueError):
+            pass
         try:
             self._navigate(_au(f'https://studio.youtube.com/channel/{APPROVED_CHANNEL_ID}/videos/short'))
             time.sleep(4)
-            body = self._js('document.body.innerText') or ''
-            return title[:40] in body and 'Public' in body
+            row = self._js("""(() => {
+                const id = %s;
+                const row = [...document.querySelectorAll('ytcp-video-row')].find(r =>
+                    [...r.querySelectorAll('a[href]')].some(a => a.pathname.split('/')[2] === id));
+                return row ? row.innerText : '';
+            })()""" % json.dumps(video_id)) or ''
+            labels = {line.strip() for line in row.splitlines()}
+            return {'Public', 'Published'} <= labels and (not title or title in row)
         except Exception:
             return False
 
