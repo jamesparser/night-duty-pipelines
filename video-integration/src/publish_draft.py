@@ -1,0 +1,160 @@
+"""Publish a Studio DRAFT video by driving its Visibility step.
+
+The uploader sometimes ends with the video saved as a draft ("Saved as
+private") and the Publish button disabled, so the clip never goes public and
+daily_batch records "no youtube url". This script opens the video's detail
+page, clicks "Edit draft", opens the Visibility step, selects PUBLIC and saves.
+
+Usage: python src/publish_draft.py --id <videoId> [--tab <targetId>]
+Exit 0 and print "PUBLIC <url>" only after anonymous playback confirms that
+this exact video is playable, public, and not unlisted.
+"""
+import argparse
+import json
+import re
+import time
+import urllib.parse
+import urllib.request
+
+import websocket
+
+CDP = "http://127.0.0.1:9104"
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+
+
+def public_ok(vid: str) -> bool:
+    try:
+        req = urllib.request.Request(f"https://www.youtube.com/watch?v={vid}", headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=12) as response:
+            body = response.read().decode("utf-8", "replace")
+        match = re.search(r"ytInitialPlayerResponse\s*=\s*", body)
+        if not match:
+            return False
+        player, _ = json.JSONDecoder().raw_decode(body[match.end():])
+        details = player.get("videoDetails", {})
+        meta = player.get("microformat", {}).get("playerMicroformatRenderer", {})
+        return (details.get("videoId") == vid and details.get("isPrivate") is False
+                and meta.get("isUnlisted") is False
+                and player.get("playabilityStatus", {}).get("status") == "OK")
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def pick_studio_tab(targets, tid=None):
+    pages = [p for p in targets if p.get("type") == "page"
+             and urllib.parse.urlsplit(p.get("url") or "").hostname == "studio.youtube.com"
+             and (tid is None or p.get("id") == tid)]
+    if len(pages) != 1:
+        raise RuntimeError("No unique existing YouTube Studio tab; nothing opened or changed")
+    return pages[0]
+
+
+class Tab:
+    """Reuse the existing Studio tab without ever closing the browser tab."""
+
+    def __init__(self, tid=None):
+        with urllib.request.urlopen(CDP + "/json", timeout=10) as f:
+            self.target = pick_studio_tab(json.load(f), tid)
+        self.ws = websocket.create_connection(self.target["webSocketDebuggerUrl"],
+                                             timeout=10, suppress_origin=True)
+        self.seq = 0
+
+    def call(self, method, params=None):
+        self.seq += 1
+        self.ws.send(json.dumps({"id": self.seq, "method": method, "params": params or {}}))
+        while True:
+            msg = json.loads(self.ws.recv())
+            if msg.get("id") == self.seq:
+                if "error" in msg:
+                    raise RuntimeError(f"{method}: {msg['error']}")
+                return msg.get("result", {})
+
+    def js(self, expr, timeout=30):
+        self.ws.settimeout(timeout)
+        r = self.call("Runtime.evaluate",
+                      {"expression": expr, "returnByValue": True, "awaitPromise": True})
+        return r.get("result", {}).get("value")
+
+    def click(self, expr):
+        rect = self.js(
+            "(() => { const e=%s; if(!e || e.disabled || e.hasAttribute('disabled') || e.getAttribute('aria-disabled')==='true') return null; e.scrollIntoView({block:'center'});"
+            " const q=e.getBoundingClientRect(); if(!q.width || !q.height) return null;"
+            " return JSON.stringify({x:Math.round(q.x+q.width/2), y:Math.round(q.y+q.height/2)}); })()"
+            % expr)
+        if not rect:
+            return False
+        pos = json.loads(rect)
+        for kind in ("mousePressed", "mouseReleased"):
+            self.call("Input.dispatchMouseEvent",
+                      {"type": kind, "x": pos["x"], "y": pos["y"],
+                       "button": "left", "clickCount": 1})
+        return True
+
+    def close(self):
+        self.ws.close()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--id", required=True)
+    ap.add_argument("--tab")
+    args = ap.parse_args()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", args.id):
+        ap.error("--id must be the exact 11-character video ID")
+    url = f"https://studio.youtube.com/video/{args.id}/edit"
+    public_url = f"https://www.youtube.com/shorts/{args.id}"
+    if public_ok(args.id):
+        print("PUBLIC " + public_url, flush=True)
+        return 0
+
+    tab = None
+    try:
+        tab = Tab(args.tab)
+        state = tab.js("({path:location.pathname, open:!!document.querySelector('ytcp-uploads-dialog')})", timeout=8)
+        if not state or state['open']:
+            raise RuntimeError("Studio is unresponsive or has an open upload dialog; left it untouched")
+        tab.call("Emulation.setFocusEmulationEnabled", {"enabled": True})
+        tab.call("Page.setWebLifecycleState", {"state": "active"})
+        if state['path'] != f'/video/{args.id}/edit':
+            tab.call("Page.navigate", {"url": url})
+            time.sleep(8)
+        path = tab.js("location.origin+location.pathname", timeout=8)
+        if path != url:
+            raise RuntimeError("Studio did not open the exact video")
+        body = tab.js("(document.body.innerText||'').replace(/\\s+/g,' ').slice(0,120)") or ""
+        print("page:", body[:90], flush=True)
+
+        if tab.click("[...document.querySelectorAll('button,ytcp-button')]"
+                     ".find(e=>/edit draft/i.test(e.innerText||''))"):
+            print("opened draft", flush=True)
+            time.sleep(8)
+        tab.click("[...document.querySelectorAll('*')]"
+                  ".find(e=>/^Visibility$/.test((e.innerText||'').trim()) && !e.children.length)")
+        time.sleep(3)
+        ok = tab.click("[...document.querySelectorAll('tp-yt-paper-radio-button')]"
+                       ".find(r=>r.name==='PUBLIC')")
+        print("public radio:", ok, flush=True)
+        time.sleep(2)
+        checked = tab.js("[...document.querySelectorAll('tp-yt-paper-radio-button')]"
+                         ".some(r=>r.name==='PUBLIC' && (r.checked || r.getAttribute('aria-checked')==='true'))")
+        if not checked or not tab.click("document.querySelector('#done-button')"):
+            raise RuntimeError("Could not confirm Public or click the enabled Studio action; no upload attempted")
+        time.sleep(6)
+        for _ in range(6):
+            if public_ok(args.id):
+                print("PUBLIC " + public_url, flush=True)
+                return 0
+            time.sleep(5)
+        print("Exact video not yet verified public; do not reattach the file", flush=True)
+        return 1
+    except (websocket.WebSocketException, OSError, RuntimeError) as exc:
+        print(f"Draft recovery blocked: {type(exc).__name__}: {exc}", flush=True)
+        return 1
+    finally:
+        if tab:
+            tab.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
