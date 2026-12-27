@@ -1,0 +1,20 @@
+{
+  "project_id": "hrkarenpass_proof_bullets_en_20261227",
+  "brand": "HR Karen Pass",
+  "site": "hrkarenpass.com",
+  "title": "Turn one vague resume bullet into proof | HR Karen Pass",
+  "description": "Before you submit your resume, pick one skill the job needs and show where you actually used it. This short gives a fictional before-and-after and shows HR Karen Pass on a real posting. $39 in crypto or $49 by card for 30 days. No subscription. https://hrkarenpass.com",
+  "languages": ["en"],
+  "destinations": ["youtube", "tiktok"],
+  "max_total_s": 60,
+  "narration": "Qualified for the job, but still no interviews? A hiring filter might not connect vague language to a skill in the listing. Take this made-up example: helped with reports. What did you actually do? Try: built a weekly Excel report to track returns. That's something a recruiter can picture. Here's HR Karen Pass running on a real job posting. It compares the listing with your resume, so you can see what to review before applying. Only add skills and results you can back up. Thirty days costs thirty-nine dollars in crypto or forty-nine by card. No subscription. Find it at H R Karen Pass dot com.",
+  "scenes": [
+    {"type":"text","text":"Qualified. Still no interviews?","subtext":"Start with one vague bullet","duration_s":5,"bg":"#21172b","fg":"#fff1dd"},
+    {"type":"image","path":"owned_media/assets/hr-karen-pass.webp","overlay":"Make the skill easy to spot","overlay_size":36,"overlay_y":0.69,"duration_s":5},
+    {"type":"text","text":"Helped with reports","subtext":"Before | fictional example","duration_s":5,"bg":"#39222d","fg":"#ffe0d1"},
+    {"type":"text","text":"Built a weekly Excel report","subtext":"After | to track returns","duration_s":6,"bg":"#162e29","fg":"#c8f2d8"},
+    {"type":"video","path":"owned_media/demo_popup_720x1280.mp4","source":"Screen recording of the shipped Chrome extension on a live Greenhouse job listing","license":"Owner's HR Karen Pass product footage","id":"demo_extension","demo_beat":true,"trim_in":0.4,"trim_out":15.0,"duration_s":14.6},
+    {"type":"text","text":"30 days of access","subtext":"$39 crypto or $49 card","duration_s":6,"bg":"#21172b","fg":"#ffdc91"},
+    {"type":"image","path":"owned_media/assets/icon180.png","overlay_lines":["No subscription","hrkarenpass.com"],"overlay_size":42,"overlay_y":0.72,"duration_s":5}
+  ]
+}

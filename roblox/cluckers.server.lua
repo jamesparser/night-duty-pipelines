@@ -28,14 +28,17 @@ local lighting = game:GetService('Lighting')
 lighting.ClockTime, lighting.GlobalShadows = 16.4, true
 local bloom = Instance.new('BloomEffect', lighting)
 bloom.Intensity, bloom.Threshold = .2, 1.4
-part(town,'Meadow',Vector3.new(240,2,240),CFrame.new(0,-1,0),{84,126,77}).Material = Enum.Material.Grass
+-- Leave a real opening in the meadow for the canal's terrain water.
+for _, area in {{-28,0,184,240},{102,0,36,240},{74,-92,20,56},{74,92,20,56}} do
+    part(town,'Meadow',Vector3.new(area[3],2,area[4]),CFrame.new(area[1],-1,area[2]),{84,126,77}).Material = Enum.Material.Grass
+end
 local mapData = Instance.new('Folder')
 mapData.Name = 'CluckersMap'
 local function marked(p, marker)
     local pin = Instance.new('Vector3Value')
     pin.Name, pin.Value = p.Name,p.Position
     pin:SetAttribute('Kind',marker)
-    if marker == 'Road' then pin:SetAttribute('Footprint',p.Size) end
+    if marker == 'Road' or marker == 'Water' then pin:SetAttribute('Footprint',p.Size) end
     pin.Parent = mapData
     return p
 end
@@ -116,6 +119,48 @@ end
 local cars, chickens, loot = {}, {}, {}
 local upgrades, lastShot = {}, {}
 local blockers, houseFor = {storefront}, {}
+
+-- Canal Crossing links the workshop district to East Bypass without touching Farm Road or Market Road.
+-- A solid bridge carries avatars across real terrain water; rails also stop scripted cars.
+do
+    local canal = Instance.new('Folder',town)
+    canal.Name = 'Canal Crossing'
+    local terrain = workspace:FindFirstChildOfClass('Terrain')
+    terrain.WaterColor = Color3.fromRGB(49,110,123)
+    terrain.WaterTransparency,terrain.WaterWaveSize,terrain.WaterWaveSpeed = .3,.12,8
+    terrain:FillBlock(CFrame.new(74,-10,0),Vector3.new(20,4,128),Enum.Material.Sand)
+    local water = detail(canal,'Roost Canal',Vector3.new(20,.05,128),74,-4,0,{49,110,123},Enum.Material.SmoothPlastic)
+    water.Transparency = 1
+    marked(water,'Water')
+    terrain:FillBlock(CFrame.new(water.Position),Vector3.new(water.Size.X,8,water.Size.Z),Enum.Material.Water)
+    road('Canal Crossing Road',74,0,44,10,.052)
+    local deck = part(canal,'Bridge Deck',Vector3.new(21,1.3,10),CFrame.new(74,-.6,0),{126,129,119})
+    deck.Material = concrete
+    local iron, blue = {49,67,68},{64,122,126}
+    local function rail(name,x,z,w,d)
+        local p = part(canal,name,Vector3.new(w,1.45,d),CFrame.new(x,.8,z),iron)
+        p.Material = Enum.Material.Metal
+        table.insert(blockers,p)
+        detail(canal,'Turquoise Cap',Vector3.new(w+.09,.12,d+.09),x,1.55,z,blue,Enum.Material.Metal)
+    end
+    for _, direction in {-1,1} do
+        rail('Canal End Rail',74,63.85*direction,21,.34)
+    end
+    for _, side in {-1,1} do
+        rail('Bridge Rail',74,side*5.14,21,.34)
+        for _, direction in {-1,1} do
+            rail('Canal Bank Rail',74+10.3*side,34.5*direction,.34,58.6)
+            local lamp = detail(canal,'Bridge Lantern',Vector3.new(.35,.48,.35),74+9.4*side,2.05,5.14*direction,cream,Enum.Material.Neon)
+            local glow = Instance.new('PointLight',lamp)
+            glow.Range,glow.Brightness = 10,.45
+        end
+    end
+    for x=55,94,6 do
+        detail(canal,'Crossing Stripe',Vector3.new(2.3,.03,.2),x,.12,0,stripe,concrete)
+    end
+    local guide = detail(canal,'Canal Signpost',Vector3.new(.28,2.4,.28),56,1.2,5.7,iron,Enum.Material.Metal)
+    sign(guide,'Canal Crossing  |  East Bypass')
+end
 
 -- A roadside plaza gives the west end of Farm Road its own silhouette.
 -- Only tower cores block cars; facade pieces do not intercept shots or wheels.

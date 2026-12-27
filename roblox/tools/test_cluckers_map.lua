@@ -75,6 +75,10 @@ players.PlayerAdded, players.PlayerRemoving = signal(),signal()
 function players:GetPlayers() return {} end
 run.Heartbeat, run.RenderStepped = signal(),signal()
 local spawn = new('SpawnLocation',workspace)
+local terrain, fills = new('Terrain',workspace),{}
+function terrain:FillBlock(cf,size,material)
+    table.insert(fills,{cf.Position,size,material})
+end
 local replicated = new('ReplicatedStorage')
 local input = {TouchEnabled=false}
 local debris = {AddItem=function() end}
@@ -115,9 +119,40 @@ for _, pin in pins:GetChildren() do
         assert(scene.Position == pin.Value and scene.Size == pin:GetAttribute('Footprint'))
     end
 end
-assert(#pins:GetChildren()==14 and counts.Road==5 and counts.Home==4 and counts.KFS==1 and counts.Garage==1 and counts.Car==1 and counts.Farm==1 and counts.Plaza==1)
+assert(#pins:GetChildren()==16 and counts.Road==6 and counts.Water==1 and counts.Home==4 and counts.KFS==1 and counts.Garage==1 and counts.Car==1 and counts.Farm==1 and counts.Plaza==1)
 assert(pins['KFS Sell Bay'].Value.Z == 48)
 local town = assert(workspace['Cluckers Town'])
+local canal = assert(town['Canal Crossing'])
+local water, deck = assert(canal['Roost Canal']),assert(canal['Bridge Deck'])
+local crossing, bypass = town['Canal Crossing Road'],town['East Bypass']
+assert(#fills==2 and fills[1][3]==roblox.Enum.Material.Sand and fills[2][3]==roblox.Enum.Material.Water)
+assert(fills[1][1].Y+fills[1][2].Y/2 == fills[2][1].Y-fills[2][2].Y/2)
+assert(fills[2][1]==water.Position and fills[2][2].X==20 and fills[2][2].Z==128)
+assert(water.Transparency==1 and water.CanCollide==false and pins['Roost Canal'].Value==water.Position)
+assert(deck.CanCollide~=false and deck.Size.X>water.Size.X and deck.Position.Y+deck.Size.Y/2>=.04)
+assert(crossing.Position.X+crossing.Size.X/2 > bypass.Position.X-bypass.Size.X/2,'crossing misses bypass')
+local rails, lights, shore = 0,0,0
+for _, part in canal:GetChildren() do
+    if part.Name:match('Rail$') then
+        rails += 1
+        assert(part.CanCollide~=false and part.Material==roblox.Enum.Material.Metal)
+        if part.Name=='Canal Bank Rail' then
+            assert(math.abs(part.Position.Z)-part.Size.Z/2>=5, 'rail blocks crossing approach')
+        end
+    elseif part.Name=='Bridge Lantern' then
+        lights += 1
+        assert(part.PointLight.Brightness>0 and part.CanQuery==false)
+    end
+end
+for _, p in town:GetChildren() do
+    if p.Name=='Meadow' then
+        shore += 1
+        assert(math.abs(p.Position.X-water.Position.X)>=(p.Size.X+water.Size.X)/2
+            or math.abs(p.Position.Z-water.Position.Z)>=(p.Size.Z+water.Size.Z)/2,'meadow covers water')
+    end
+end
+assert(rails==8 and lights==4 and shore==4)
+print('canal integration passed: two terrain layers, no grass over water, solid bridge, rails, four lanterns and a bypass connection')
 local plaza = assert(town['Roost Square'])
 assert(pins['Roost Square'].Value == plaza['Roost Square'].Position)
 local access, square, road = plaza['Plaza Access'],plaza['Roost Square'],town['Farm Road']
@@ -201,7 +236,9 @@ run.RenderStepped:emit(.1)
 local hud = assert(gui.CluckersHud)
 local map = assert(hud.TownMap)
 for _, pin in pins:GetChildren() do assert(map[pin.Name],pin.Name) end
-assert(map['Roost Square'].Text=='PLZ' and map['Roost Square'].ZIndex==2)
+assert(map['Roost Square'].Text=='PLZ' and map['Roost Square'].ZIndex==3)
+assert(map['Roost Canal'].ZIndex < map['Canal Crossing Road'].ZIndex)
+assert(map['Roost Canal'].BackgroundColor3 ~= map['Canal Crossing Road'].BackgroundColor3)
 assert(map.AnchorPoint.Y == 1)
 assert(hud.Wallet.Text == '$50  |  3 drumsticks')
 assert(map.Heading.Visible and math.abs(map.Heading.Position.Y.Scale-.7) < .001)
@@ -214,7 +251,7 @@ local mobileGui = new('PlayerGui')
 players.LocalPlayer = setmetatable({_children={mobileGui,scripts},_attrs={}},mt)
 eval(source,'client touch')
 assert(mobileGui.CluckersHud.TownMap.AnchorPoint.Y == 0)
-print('map smoke passed: five roads with four loop junctions, nine landmarks, wallet, heading, respawn, and touch placement')
+print('map smoke passed: six roads, visible canal under crossing, nine landmarks, wallet, heading, respawn, and touch placement')
 
 local town = assert(workspace['Cluckers Town'])
 local pad = assert(town['Car Pickup'])

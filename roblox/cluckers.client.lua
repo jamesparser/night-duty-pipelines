@@ -38,9 +38,9 @@ end
 local outline = Instance.new('UIStroke',map)
 outline.Color, outline.Thickness = Color3.fromRGB(215,221,198),2
 local north = label(map,'North','N',UDim2.fromOffset(14,14),UDim2.fromOffset(8,8),Vector2.new(.5,.5),nil,cream,10)
-north.ZIndex = 3
+north.ZIndex = 4
 local arrow = label(map,'Heading','▲',UDim2.fromOffset(15,15),UDim2.fromScale(.5,.5),Vector2.new(.5,.5),nil,Color3.new(1,1,1),14)
-arrow.ZIndex, arrow.TextStrokeTransparency, arrow.Visible = 4,0,false
+arrow.ZIndex, arrow.TextStrokeTransparency, arrow.Visible = 5,0,false
 local function mapPosition(pos)
     return UDim2.fromScale(math.clamp(.5+pos.X/240,.045,.955),math.clamp(.5+pos.Z/240,.045,.955))
 end
@@ -50,17 +50,19 @@ local drawn = {}
 local function drawPin(pin)
     if not pin:IsA('Vector3Value') or drawn[pin] then return end
     local kind = pin:GetAttribute('Kind')
-    if kind == 'Road' then
+    if kind == 'Road' or kind == 'Water' then
         local size = pin:GetAttribute('Footprint')
         if typeof(size) ~= 'Vector3' then return end
         local lane = Instance.new('Frame',map)
         lane.Name, lane.AnchorPoint, lane.Position = pin.Name,Vector2.new(.5,.5),mapPosition(pin.Value)
-        lane.Size, lane.BackgroundColor3, lane.BorderSizePixel = UDim2.fromScale(size.X/240,size.Z/240),ink,0
+        lane.Size, lane.BorderSizePixel = UDim2.fromScale(size.X/240,size.Z/240),0
+        lane.BackgroundColor3 = kind == 'Water' and Color3.fromRGB(75,150,173) or ink
+        lane.ZIndex = kind == 'Water' and 1 or 2
         drawn[pin] = lane
     elseif pinText[kind] then
         local wide = kind=='KFS' or kind=='Farm' or kind=='Plaza'
         local icon = label(map,pin.Name,pinText[kind],UDim2.fromOffset(wide and 27 or 13,13),mapPosition(pin.Value),Vector2.new(.5,.5),colors[kind],cream,9)
-        icon.ZIndex = 2
+        icon.ZIndex = 3
         Instance.new('UICorner',icon).CornerRadius = UDim.new(0,3)
         drawn[pin] = icon
     end
