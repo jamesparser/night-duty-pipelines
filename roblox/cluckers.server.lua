@@ -584,6 +584,21 @@ local drive = Instance.new('RemoteEvent',replicated)
 drive.Name = 'CluckersDrive'
 local fire = Instance.new('RemoteEvent',replicated)
 fire.Name = 'CluckersFire'
+local parkedRed = Color3.fromRGB(92,25,29)
+local runningRed = Color3.fromRGB(177,41,46)
+local brakeRed = Color3.fromRGB(255,49,36)
+local function showCarLights(car, occupied, braking, reversing)
+    local mode = not occupied and 'parked' or (braking and 'brake' or (reversing and 'reverse' or 'drive'))
+    if car.lightMode == mode then return end
+    car.lightMode = mode
+    for _, lamps in car.lamps do
+        lamps.beam.Enabled = occupied
+        lamps.head.Material = occupied and Enum.Material.Neon or Enum.Material.Glass
+        lamps.tail.Material = occupied and Enum.Material.Neon or Enum.Material.Glass
+        lamps.tail.Color = mode == 'brake' and brakeRed or (occupied and runningRed or parkedRed)
+        lamps.reverse.Material = mode == 'reverse' and Enum.Material.Neon or Enum.Material.Glass
+    end
+end
 prompt(pad,'Get car',function(player)
     local humanoid = player.Character and player.Character:FindFirstChildOfClass('Humanoid')
     if not humanoid or humanoid.Health <= 0 then return end
@@ -621,7 +636,7 @@ prompt(pad,'Get car',function(player)
     local function solid(name,size,x,y,z,color,material,shape)
         return trim(name,size,CFrame.new(x,y,z),color,material,shape)
     end
-    local metal, glass, rubber, neon = Enum.Material.Metal, Enum.Material.Glass, Enum.Material.Rubber, Enum.Material.Neon
+    local metal, glass, rubber = Enum.Material.Metal, Enum.Material.Glass, Enum.Material.Rubber
     local cylinder = Enum.PartType.Cylinder
     table.insert(paintPanels,solid('Rally body',Vector3.new(4.65,.98,5.25),0,-.07,0,paint,metal))
     for _, signZ in {-1,1} do
@@ -633,13 +648,19 @@ prompt(pad,'Get car',function(player)
         local p = trim('Sloped glazing',Vector3.new(3.65,.082,1.43),CFrame.new(0,.96,.3+signZ*1.49)*CFrame.Angles(signZ*.69,0,0),{66,117,135},glass)
         p.Transparency, p.Reflectance = .27,.12
     end
+    local lamps = {}
     for _,x in {-1,1} do
         local pane = solid('Side glass',Vector3.new(.08,.61,2.08),1.78*x,1.075,.28,{66,117,135},glass)
         pane.Transparency, pane.Reflectance = .39,.12
         solid('Side mirror',Vector3.new(.42,.23,.31),2.02*x,1.04,-.87,dark,metal)
         solid('Door sill',Vector3.new(.12,.28,3.02),2.36*x,-.3,.12,dark,metal)
-        solid('Headlamp',Vector3.new(.91,.31,.13),1.46*x,-.08,-3.83,{252,238,182},neon)
-        solid('Tail lamp',Vector3.new(.86,.26,.13),1.46*x,-.08,3.83,{230,53,55},neon)
+        local head = solid('Headlamp',Vector3.new(.91,.31,.13),1.46*x,-.08,-3.86,{252,238,182},glass)
+        local tail = solid('Tail lamp',Vector3.new(.7,.26,.13),1.54*x,-.08,3.86,{92,25,29},glass)
+        local reverse = solid('Reverse lens',Vector3.new(.24,.22,.13),1.02*x,-.08,3.86,{236,235,213},glass)
+        local beam = Instance.new('SpotLight',head)
+        beam.Face, beam.Range, beam.Angle = Enum.NormalId.Front,30,58
+        beam.Color, beam.Brightness, beam.Enabled = Color3.fromRGB(255,234,194),1.25,false
+        table.insert(lamps,{head=head,tail=tail,reverse=reverse,beam=beam})
         for _,z in {-2.6,2.6} do
             solid('Tire',Vector3.new(.8,1.8,1.8),2.27*x,-.41,z,dark,rubber,cylinder)
             solid('Wheel rim',Vector3.new(.09,1.16,1.16),2.69*x,-.41,z,rim,metal,cylinder)
@@ -665,7 +686,7 @@ prompt(pad,'Get car',function(player)
     local turret = part(model,'Toy Plunger Mount',Vector3.new(2.5,.55,.55),cf*CFrame.new(0,1.97,-1.6),{192,70,57},Enum.PartType.Cylinder)
     turret.CanCollide = false
     turret.CFrame *= CFrame.Angles(0,math.pi/2,0)
-    local car = {model=model,seat=seat,passenger=passenger,turret=turret,paintPanels=paintPanels,speed=0,throttle=0,turn=0,last=0}
+    local car = {model=model,seat=seat,passenger=passenger,turret=turret,paintPanels=paintPanels,lamps=lamps,speed=0,throttle=0,turn=0,last=0}
     cars[player] = car
     seat:GetPropertyChangedSignal('Occupant'):Connect(function()
         if cars[player] ~= car then return end
@@ -788,6 +809,7 @@ RunService.Heartbeat:Connect(function(dt)
         if c.seat.Occupant and c.seat.Occupant.Parent == player.Character then
             local active = now-c.last<.45
             local target = (active and c.throttle or 0)*(upgrades[player] and upgrades[player].speed and 36 or 24)
+            local priorSpeed = c.speed
             c.speed += math.clamp(target-c.speed,-48*dt,48*dt)
             local steer = active and c.turn or 0
             local cf = c.model:GetPivot()*CFrame.Angles(0,-steer*math.clamp(c.speed/8,-1,1)*1.8*dt,0)*CFrame.new(0,0,-c.speed*dt)
@@ -821,6 +843,9 @@ RunService.Heartbeat:Connect(function(dt)
                 end
             end
             if blocked then c.speed = 0 else c.model:PivotTo(cf) end
+            local slowing = math.abs(priorSpeed) > 2 and (c.speed*priorSpeed <= 0
+                or math.abs(priorSpeed)-math.abs(c.speed) > .1)
+            showCarLights(c,true,slowing,c.speed < -1)
             local pos = c.model:GetPivot().Position
             if math.abs(c.speed)>5 then
                 for p,d in chickens do
@@ -831,6 +856,9 @@ RunService.Heartbeat:Connect(function(dt)
             end
             for p,take in loot do if (p.Position-pos).Magnitude<5 then take(player) end end
             if math.abs(pos.X)<8 and math.abs(pos.Z-48)<7 then sell(player) end
-        else c.speed = 0; c.last = 0 end
+        else
+            c.speed,c.last = 0,0
+            showCarLights(c,false,false,false)
+        end
     end
 end)

@@ -339,6 +339,30 @@ for _, child in car:GetChildren() do
     end
 end
 assert(trimCounts['Wheel rim']==4 and trimCounts['Headlamp']==2 and trimCounts['Sloped glazing']==2)
+local glass, neon = roblox.Enum.Material.Glass,roblox.Enum.Material.Neon
+local function expectLamps(active,braking,reversing)
+    local heads,tails,reverse = 0,0,0
+    for _, lamp in car:GetChildren() do
+        if lamp.Name=='Headlamp' then
+            heads += 1
+            assert(lamp.SpotLight.Enabled==active and lamp.SpotLight.Face==roblox.Enum.NormalId.Front)
+            assert(lamp.SpotLight.Range==30 and lamp.Material==(active and neon or glass))
+        elseif lamp.Name=='Tail lamp' then
+            tails += 1
+            local expected = braking and roblox.Color3.fromRGB(255,49,36)
+                or (active and roblox.Color3.fromRGB(177,41,46) or roblox.Color3.fromRGB(92,25,29))
+            assert(lamp.Color==expected and lamp.Material==(active and neon or glass))
+        elseif lamp.Name=='Reverse lens' then
+            reverse += 1
+            assert(lamp.Material==(reversing and neon or glass))
+        end
+        if lamp.Name=='Headlamp' or lamp.Name=='Tail lamp' or lamp.Name=='Reverse lens' then
+            assert(not lamp.CanCollide and not lamp.CanTouch and not lamp.CanQuery)
+        end
+    end
+    assert(heads==2 and tails==2 and reverse==2)
+end
+expectLamps(false,false,false)
 local gunnerSeat
 for _, child in car:GetChildren() do
     if child:GetAttribute('CluckersSeat')=='Gunner' then gunnerSeat=child end
@@ -372,6 +396,22 @@ run.Heartbeat:emit(.1)
 closest = nil
 assert(rival.leaderstats.Cash.Value==80 and driver.leaderstats.Cash.Value==100 and passenger.leaderstats.Cash.Value==100)
 assert(not town['Dropped Cash'],'crashes must not reward the attacker')
+expectLamps(true,true,false)
+drive:emit(driver,-1,0)
+run.Heartbeat:emit(.1)
+expectLamps(true,false,true)
+drive:emit(driver,0,0)
+run.Heartbeat:emit(.1)
+expectLamps(true,true,false)
+local driverSeat = driverHum.SeatPart
+driverSeat.Occupant,driverHum.SeatPart = nil,nil
+driverSeat:GetPropertyChangedSignal('Occupant'):emit()
+run.Heartbeat:emit(.1)
+expectLamps(false,false,false)
+driverSeat:Sit(driverHum)
+run.Heartbeat:emit(.1)
+expectLamps(true,false,false)
+print('vehicle lighting passed: both beams, running/brake/reverse lenses, parking, and inert trim')
 rayHit = chicken.Beak
 fire:emit(driver,chicken.Beak.Position)
 assert(rayCount==0,'driver has not bought a mount')
