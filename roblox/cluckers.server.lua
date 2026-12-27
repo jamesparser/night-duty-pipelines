@@ -368,8 +368,9 @@ for _, spot in {{54,-95},{61,-98},{61,-91}} do
 end
 local function sell(player)
     local stats = player:FindFirstChild('leaderstats')
-    if not stats then return end
+    if not stats or stats.Drumsticks.Value <= 0 then return end
     stats.Cash.Value += stats.Drumsticks.Value*10
+    player:SetAttribute('Cluckers_FirstDelivery',true)
     stats.Drumsticks.Value = 0
 end
 prompt(bay,'Sell drumsticks',sell)

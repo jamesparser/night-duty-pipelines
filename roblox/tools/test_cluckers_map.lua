@@ -92,8 +92,9 @@ function workspace:Raycast()
     rayCount += 1
     if rayHit then return {Instance=rayHit,Position=rayHit.Position} end
 end
+local function noop() end
 local services = {Players=players,RunService=run,ReplicatedStorage=replicated,Lighting=new('Lighting'),
-    ContextActionService={},UserInputService=input,Debris=debris}
+    ContextActionService={BindAction=noop,SetTitle=noop,SetPosition=noop,UnbindAction=noop},UserInputService=input,Debris=debris}
 local delayed = {}
 local env = {Instance={new=new},game={GetService=function(_,n) return assert(services[n],n) end},workspace=workspace,
     RaycastParams={new=function() return {} end},OverlapParams={new=function() return {} end},task={delay=function(s,fn)
@@ -242,6 +243,28 @@ assert(map['Roost Canal'].ZIndex < map['Canal Crossing Road'].ZIndex)
 assert(map['Roost Canal'].BackgroundColor3 ~= map['Canal Crossing Road'].BackgroundColor3)
 assert(map.AnchorPoint.Y == 1)
 assert(hud.Wallet.Text == '$50  |  3 drumsticks')
+local guide, ring = assert(hud.FirstDelivery),assert(map.DeliveryWaypoint)
+assert(guide.Visible and ring.Visible and guide.Text=='First delivery: Sell at KFS\n0 studs away')
+assert(ring.Position==map['KFS Sell Bay'].Position)
+stats.Drumsticks.Value = 0
+run.RenderStepped:emit(.1)
+assert(guide.Text:find('Get a car',1,true) and ring.Position==map['Car Pickup'].Position)
+local passengerSeat = new('Seat')
+passengerSeat.CFrame = root.CFrame
+passengerSeat:SetAttribute('CluckersSeat','Gunner')
+local clientHumanoid = new('Humanoid',plr.Character)
+clientHumanoid.SeatPart = passengerSeat
+run.RenderStepped:emit(.1)
+assert(guide.Text:find('Find chickens',1,true) and ring.Position==map['Cluckers Farm'].Position)
+clientHumanoid.SeatPart = nil
+run.RenderStepped:emit(.1)
+assert(guide.Text:find('Find chickens',1,true),'waypoint reset while picking up on foot')
+stats.Drumsticks.Value = 1
+run.RenderStepped:emit(.1)
+assert(guide.Visible and ring.Position==map['KFS Sell Bay'].Position)
+plr:SetAttribute('Cluckers_FirstDelivery',true)
+run.RenderStepped:emit(.1)
+assert(not guide.Visible and not ring.Visible)
 assert(map.Heading.Visible and math.abs(map.Heading.Position.Y.Scale-.7) < .001)
 assert(math.abs(map.Heading.Rotation-90) < .01)
 plr.Character = nil
@@ -270,6 +293,15 @@ end
 local driver,driverRoot,driverHum = addDriver('Driver')
 local passenger,passengerRoot,passengerHum = addDriver('Passenger')
 local rival,_,rivalHum = addDriver('Rival')
+local bay = town['KFS Sell Bay']
+passenger.leaderstats.Drumsticks.Value = 2
+bay.ProximityPrompt.Triggered:emit(passenger)
+assert(passenger.leaderstats.Drumsticks.Value==2 and not passenger:GetAttribute('Cluckers_FirstDelivery'),'distant sale completed')
+passenger.leaderstats.Drumsticks.Value = 0
+passengerRoot.CFrame = bay.CFrame
+bay.ProximityPrompt.Triggered:emit(passenger)
+assert(passenger.leaderstats.Cash.Value==100 and not passenger:GetAttribute('Cluckers_FirstDelivery'),'empty sale completed')
+passengerRoot.CFrame = pad.CFrame
 pad.ProximityPrompt.Triggered:emit(driver)
 pad.ProximityPrompt.Triggered:emit(rival)
 local car, otherCar = assert(town['Driver Car']),assert(town['Rival Car'])
@@ -339,6 +371,8 @@ assert(passenger.leaderstats.Drumsticks.Value==1 and not loot.Parent and not tow
 passengerRoot.CFrame = town['KFS Sell Bay'].CFrame
 town['KFS Sell Bay'].ProximityPrompt.Triggered:emit(passenger)
 assert(passenger.leaderstats.Drumsticks.Value==0 and passenger.leaderstats.Cash.Value==110)
+assert(passenger:GetAttribute('Cluckers_FirstDelivery')==true and not driver:GetAttribute('Cluckers_FirstDelivery'))
+print('delivery guide passed: car to farm to KFS; only the player who made a real sale completes it')
 print('co-op logic smoke passed: separated chassis and trim, car spawns, gunner-only pickup shot, victim-only crash debit, and KFS sale')
 local wallet = passenger.leaderstats.Cash
 local function visit(bayName, price, upgrade)

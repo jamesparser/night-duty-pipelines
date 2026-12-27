@@ -97,6 +97,26 @@ class Tab:
         self.ws.close()
 
 
+PUBLIC_RADIO = "document.querySelector('tp-yt-paper-radio-button[name=PUBLIC]')"
+EDITOR_SAVE = """[...document.querySelectorAll('ytcp-button#save,button#save,ytcp-button,button')]
+    .find(e=>/^save$/i.test((e.innerText||'').trim()) && e.getClientRects().length)"""
+
+
+def commit_public(tab, wizard):
+    """Commit a confirmed Public selection in the exact video's current UI."""
+    if not tab.js(f"(() => {{const r={PUBLIC_RADIO}; return !!(r && (r.checked || r.getAttribute('aria-checked')==='true'));}})()", timeout=8):
+        raise RuntimeError("Could not confirm Public; no upload attempted")
+    if wizard:
+        saved = tab.click("document.querySelector('ytcp-uploads-dialog #done-button')")
+    else:
+        # Saved private videos use the Details editor rather than Edit draft.
+        # Close its visibility popover if present, then persist the editor change.
+        tab.click("document.querySelector('ytcp-video-visibility-select #done-button, #visibility-dialog #done-button')")
+        saved = tab.click(EDITOR_SAVE)
+    if not saved:
+        raise RuntimeError("No enabled Studio action for this editor; no upload attempted")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--id", required=True)
@@ -133,24 +153,29 @@ def main():
             title = tab.js("(() => {const field = document.querySelector('#title-textarea #textbox, #title-textarea [contenteditable=true]'); return (field?.innerText || field?.textContent || '').trim();})()", timeout=8)
             if title != args.expect_title:
                 raise RuntimeError("Studio title does not match the queued upload; visibility unchanged")
+        tab.call("Emulation.setDeviceMetricsOverride", {"width": 1298, "height": 775, "deviceScaleFactor": 1, "mobile": False})
         body = tab.js("(document.body.innerText||'').replace(/\\s+/g,' ').slice(0,120)") or ""
         print("page:", body[:90], flush=True)
+        if tab.js(f"(() => {{const b={EDITOR_SAVE}; return !!(b && !b.disabled && !b.hasAttribute('disabled') && b.getAttribute('aria-disabled')!=='true');}})()", timeout=8):
+            raise RuntimeError("Studio already has an enabled Save button; existing changes left untouched")
 
-        if tab.click("[...document.querySelectorAll('button,ytcp-button')]"
-                     ".find(e=>/edit draft/i.test(e.innerText||''))"):
+        wizard = tab.click("[...document.querySelectorAll('button,ytcp-button')]"
+                           ".find(e=>/^edit draft$/i.test((e.innerText||'').trim()))")
+        if wizard:
             print("opened draft", flush=True)
             time.sleep(8)
         tab.click("[...document.querySelectorAll('*')]"
                   ".find(e=>/^Visibility$/.test((e.innerText||'').trim()) && !e.children.length)")
-        time.sleep(3)
-        ok = tab.click("[...document.querySelectorAll('tp-yt-paper-radio-button')]"
-                       ".find(r=>r.name==='PUBLIC')")
-        print("public radio:", ok, flush=True)
-        time.sleep(2)
-        checked = tab.js("[...document.querySelectorAll('tp-yt-paper-radio-button')]"
-                         ".some(r=>r.name==='PUBLIC' && (r.checked || r.getAttribute('aria-checked')==='true'))")
-        if not checked or not tab.click("document.querySelector('#done-button')"):
-            raise RuntimeError("Could not confirm Public or click the enabled Studio action; no upload attempted")
+        for _ in range(10):
+            if tab.js(f"!!({PUBLIC_RADIO})", timeout=8):
+                break
+            time.sleep(2)
+        ok = tab.click(PUBLIC_RADIO)
+        if not ok:
+            raise RuntimeError("No enabled Public radio; no upload attempted")
+        if tab.js("location.origin+location.pathname", timeout=8) != url:
+            raise RuntimeError("Studio left the exact editor before save; no upload attempted")
+        commit_public(tab, wizard)
         time.sleep(6)
         for _ in range(6):
             if public_ok(args.id, args.expect_title):

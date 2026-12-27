@@ -45,6 +45,37 @@ class DraftRecoveryTests(unittest.TestCase):
         tab.click.assert_not_called()
         tab.close.assert_called_once_with()
 
+    def test_saved_private_editor_has_separate_save(self):
+        tab = Mock()
+        tab.js.return_value = True
+        tab.click.side_effect = [False, True]
+        draft.commit_public(tab, wizard=False)
+        self.assertEqual(tab.click.call_args_list[-1].args, (draft.EDITOR_SAVE,))
+        self.assertNotIn('ytcp-uploads-dialog', tab.click.call_args_list[0].args[0])
+
+    def test_draft_wizard_uses_its_own_publish_button(self):
+        tab = Mock()
+        tab.js.return_value = True
+        tab.click.return_value = True
+        draft.commit_public(tab, wizard=True)
+        tab.click.assert_called_once_with("document.querySelector('ytcp-uploads-dialog #done-button')")
+
+    def test_unconfirmed_public_selection_is_not_saved(self):
+        tab = Mock()
+        tab.js.return_value = False
+        with self.assertRaises(RuntimeError):
+            draft.commit_public(tab, wizard=False)
+        tab.click.assert_not_called()
+
+    def test_unsaved_editor_never_changes_visibility(self):
+        path = f'/video/{VIDEO}/edit'
+        tab = Mock()
+        tab.js.side_effect = [{'path': path, 'open': False}, 'https://studio.youtube.com' + path, 'Original title', 'Editor', True]
+        with patch('sys.argv', ['publish_draft', '--id', VIDEO, '--expect-title', 'Original title']), patch.object(draft, 'public_ok', return_value=False), patch.object(draft, 'Tab', return_value=tab):
+            self.assertEqual(draft.main(), 1)
+        tab.click.assert_not_called()
+        tab.close.assert_called_once_with()
+
     def test_public_readback_requires_exact_title_when_supplied(self):
         record = {'videoDetails': {'videoId': VIDEO, 'isPrivate': False, 'title': 'Original title'},
                   'playabilityStatus': {'status': 'OK'},

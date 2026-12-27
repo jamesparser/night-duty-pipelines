@@ -70,7 +70,36 @@ end
 local mapData = replicated:WaitForChild('CluckersMap')
 mapData.ChildAdded:Connect(drawPin)
 for _, pin in mapData:GetChildren() do drawPin(pin) end
-local function updateDashboard()
+
+local guide = label(gui,'FirstDelivery','',UDim2.fromOffset(150,44),UDim2.new(1,-14,0,50),Vector2.new(1,0),ink,cream,12)
+guide.TextWrapped, guide.Visible = true,false
+Instance.new('UICorner',guide)
+local ring = Instance.new('Frame',map)
+ring.Name, ring.AnchorPoint, ring.BackgroundTransparency = 'DeliveryWaypoint',Vector2.new(.5,.5),1
+ring.ZIndex, ring.Visible = 4,false
+Instance.new('UICorner',ring).CornerRadius = UDim.new(0,5)
+local ringStroke = Instance.new('UIStroke',ring)
+ringStroke.Color, ringStroke.Thickness = Color3.fromRGB(255,211,100),2
+local deliveryTargets = {
+    car = {'Car Pickup','Get a car',21},
+    farm = {'Cluckers Farm','Find chickens',35},
+    sell = {'KFS Sell Bay','Sell at KFS',35},
+}
+local rode = false
+local function updateGuide(tracked, role, sticks)
+    if role == 'Driver' or role == 'Gunner' then rode = true end
+    local visible = tracked ~= nil and sticks ~= nil and not player:GetAttribute('Cluckers_FirstDelivery')
+    local target = deliveryTargets[sticks and sticks.Value > 0 and 'sell' or rode and 'farm' or 'car']
+    local pin = visible and mapData:FindFirstChild(target[1])
+    guide.Visible, ring.Visible = not not pin,not not pin
+    if not pin then return end
+    local delta = pin.Value-tracked.Position
+    local distance = math.floor(Vector2.new(delta.X,delta.Z).Magnitude+.5)
+    local text = string.format('First delivery: %s\n%d studs away',target[2],distance)
+    if guide.Text ~= text then guide.Text = text end
+    ring.Size, ring.Position = UDim2.fromOffset(target[3],21),mapPosition(pin.Value)
+end
+local function updateDashboard(role)
     local character = player.Character
     local root = character and character:FindFirstChild('HumanoidRootPart')
     local humanoid = character and character:FindFirstChildOfClass('Humanoid')
@@ -84,6 +113,7 @@ local function updateDashboard()
     local stats = player:FindFirstChild('leaderstats')
     local cash = stats and stats:FindFirstChild('Cash')
     local sticks = stats and stats:FindFirstChild('Drumsticks')
+    updateGuide(tracked,role,sticks)
     if cash and sticks then
         local text = string.format('$%d  |  %d drumsticks',cash.Value,sticks.Value)
         if wallet.Text ~= text then wallet.Text = text end
@@ -124,8 +154,8 @@ game:GetService('RunService').RenderStepped:Connect(function(dt)
     elapsed += dt
     if elapsed < .1 then return end
     elapsed = 0
-    updateDashboard()
     local role = drivingRole()
+    updateDashboard(role)
     local armed = not not canFire(role)
     aimGui.Enabled = armed and input.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse
     if armed ~= fireBound then
