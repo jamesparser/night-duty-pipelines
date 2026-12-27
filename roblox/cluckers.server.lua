@@ -108,6 +108,33 @@ local wordmark = Instance.new('TextLabel',front)
 wordmark.Size, wordmark.BackgroundTransparency = UDim2.fromScale(1,1),1
 wordmark.Text, wordmark.Font, wordmark.TextScaled = 'KFS  |  THE ROOST',Enum.Font.GothamBold,true
 wordmark.TextColor3 = Color3.fromRGB(table.unpack(cream))
+
+-- Read the sell bay from either driving direction without changing its payout area.
+local delivery = Instance.new('Folder',town)
+delivery.Name = 'KFS Delivery Lane'
+bay.Material = asphalt
+bay.Color = Color3.fromRGB(83,55,52)
+bay.CanCollide, bay.CanTouch, bay.CanQuery = false,false,false
+local laneX, laneZ, stripeY = bay.Position.X,bay.Position.Z,bay.Position.Y+bay.Size.Y/2+.025
+for _, side in {-1,1} do
+    local edgeX = laneX+side*(bay.Size.X/2-.42)
+    detail(delivery,'Cream Lane Edge',Vector3.new(.19,.029,14),edgeX,stripeY,laneZ,cream,concrete)
+    for _, z in {-5.9,5.9} do
+        local marker = detail(delivery,'Lane Marker',Vector3.new(.64,.32,.91),edgeX,.32,laneZ+z,red,Enum.Material.Metal)
+        detail(delivery,'Lane Reflector',Vector3.new(.39,.07,.64),marker.Position.X,.51,marker.Position.Z,cream,Enum.Material.Neon)
+    end
+end
+for _, side in {-1,1} do
+    for _, wing in {-1,1} do
+        local chevron = detail(delivery,'Approach Chevron',Vector3.new(.32,.021,2.12),laneX+wing*.63,.077,laneZ+side*9.95,cream,concrete)
+        chevron.CFrame = chevron.CFrame * CFrame.Angles(0,side*wing*.66,0)
+    end
+end
+for _, z in {-5.4,5.4} do
+    local fixture = detail(delivery,'Canopy Lamp',Vector3.new(1.65,.12,.38),-19.8,4.87,laneZ+z,cream,Enum.Material.Neon)
+    local light = Instance.new('PointLight',fixture)
+    light.Color, light.Range, light.Brightness = Color3.fromRGB(255,219,166),11,.55
+end
 local function prompt(p, text, fn)
     local q = Instance.new('ProximityPrompt',p)
     q.ActionText, q.ObjectText, q.MaxActivationDistance = text, p.Name, 12

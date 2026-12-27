@@ -22,6 +22,38 @@ class DraftHelper(MockBrowserHelper):
 
 
 class DraftIdentityTests(unittest.TestCase):
+    def test_attach_timeout_reads_existing_draft_without_reselecting(self):
+        class TimedOutHelper(DraftHelper):
+            def select_file(self, video_path):
+                super().select_file(video_path)
+                raise TimeoutError('Details did not load after attachment')
+
+        helper = TimedOutHelper()
+        result = YouTubeBrowserAdapter(helper).upload(str(Path(__file__)), 'A' * 105, 'Description', 'en', 'youtube')
+        self.assertEqual(result['status'], 'ambiguous')
+        self.assertEqual(result['receipt']['url'], helper.url)
+        self.assertEqual(result['receipt']['title'], 'A' * 100)
+        self.assertTrue(result['receipt']['no_reattach'])
+        self.assertEqual(helper.calls.count(('select_file', str(Path(__file__)))), 1)
+        self.assertNotIn('click_publish', helper.calls)
+
+    def test_attach_timeout_with_no_id_still_forbids_reattach(self):
+        class UnreadableHelper(DraftHelper):
+            def select_file(self, video_path):
+                super().select_file(video_path)
+                raise TimeoutError('Details did not load after attachment')
+
+            def draft_url(self):
+                raise TimeoutError('Renderer stopped responding')
+
+        helper = UnreadableHelper()
+        adapter = YouTubeBrowserAdapter(helper)
+        result = adapter.upload(str(Path(__file__)), 'Title', 'Description', 'en', 'youtube')
+        self.assertIsNone(result['receipt']['url'])
+        self.assertTrue(result['receipt']['no_reattach'])
+        self.assertIsNone(adapter.reconcile({'receipt': result['receipt']})['exists'])
+        self.assertEqual(helper.calls.count(('select_file', str(Path(__file__)))), 1)
+
     def test_metadata_failure_keeps_exact_draft_and_does_not_reselect(self):
         helper = DraftHelper()
         adapter = YouTubeBrowserAdapter(helper)

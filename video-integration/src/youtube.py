@@ -12,8 +12,8 @@ defines the exact two production paths and the offline mocks used by tests:
    the owner's browser hold is released. No browser call is made now.
 
 Both paths enforce BEFORE ANY WRITE:
-- account email == publisher@example.invalid
-- channel id    == YOUR_CHANNEL_ID
+- account email == node0datasystems2@gmail.com
+- channel id    == UCdFfkbZYxzvMoYZ6XVuMUig
 Mismatch -> AccountMismatchError (fail closed, zero writes).
 
 Visibility rule: a job only counts as published when readback() confirms
@@ -25,10 +25,10 @@ from urllib import request as urllib_request
 from urllib import error as urllib_error
 from urllib import parse as urllib_parse
 
-APPROVED_ACCOUNT_EMAIL = "publisher@example.invalid"
-APPROVED_CHANNEL_ID = "YOUR_CHANNEL_ID"
-APPROVED_CHANNEL_NAME_HINT = "Approved channel"
-AUTHUSER = 0  # Set to the authorized BrowserOS account index.
+APPROVED_ACCOUNT_EMAIL = "node0datasystems2@gmail.com"  # owner of the Fappy Bro channel (browser authuser=1, re-login 12-14)
+APPROVED_CHANNEL_ID = "UCdFfkbZYxzvMoYZ6XVuMUig"
+APPROVED_CHANNEL_NAME_HINT = "Fappy Bro"
+AUTHUSER = 0  # 12-16: default account owns the Fappy Bro channel; authuser=1 now lands on an account that 404s it
 
 CONFIG_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "config", "youtube.json"
@@ -53,8 +53,8 @@ def load_youtube_config(path: str | None = None) -> dict | None:
 
     Expected config shape (secrets stay in the file, never in code/logs):
       {
-        "account_email": "publisher@example.invalid",
-        "channel_id": "YOUR_CHANNEL_ID",
+        "account_email": "node0datasystems2@gmail.com",
+        "channel_id": "UCdFfkbZYxzvMoYZ6XVuMUig",
         "api": {"client_id": "...", "client_secret_ref": "env:YT_CLIENT_SECRET",
                 "refresh_token_ref": "env:YT_REFRESH_TOKEN"},
         "browser_helper": false
@@ -343,33 +343,45 @@ class YouTubeBrowserAdapter:
             return {"status": "error", "error": f"file not found: {video_path}",
                     "public_url": None}
         draft_url = None
-        try:
-            self.helper.open_studio_upload()
-            if self.helper.detect_captcha():
-                return {"status": "ambiguous",
-                        "error": "CAPTCHA/2FA wall: human intervention required",
-                        "public_url": None}
-            self.helper.select_file(video_path)
+        attach_started = False
+        intended_title = title[:100].strip()
+
+        def capture_draft():
             capture = getattr(self.helper, "draft_url", None)
             if callable(capture):
                 try:
-                    draft_url = capture()
+                    return capture()
                 except Exception:
-                    pass  # metadata write can still proceed without a draft link
+                    pass  # An unreadable dialog never makes a retry safe.
+            return None
+
+        def uncertain(reason):
+            result = {"status": "ambiguous", "error": reason, "public_url": None}
+            if attach_started:
+                # The file can have landed before select_file finishes waiting
+                # for Details, or Studio can expose its exact link only later.
+                result["receipt"] = {"via": "browseros-studio", "url": draft_url or capture_draft(),
+                                     "title": intended_title, "status": "unverified",
+                                     "no_reattach": True}
+            return result
+
+        try:
+            self.helper.open_studio_upload()
+            if self.helper.detect_captcha():
+                return uncertain("CAPTCHA/2FA wall: human intervention required")
+            attach_started = True
+            self.helper.select_file(video_path)
+            draft_url = capture_draft()
             self.helper.set_fields(title, description, language)
             self.helper.click_publish()
             url = self.helper.wait_for_url()
         except Exception as e:
-            return {"status": "ambiguous", "error": f"upload exception: {e}",
-                    "public_url": None, "receipt": {"via": "browseros-studio",
-                    "url": draft_url, "title": title, "status": "unverified"} if draft_url else None}
+            return uncertain(f"upload exception: {e}")
         if not url:
-            return {"status": "ambiguous",
-                    "error": "no URL after publish click; outcome unknown",
-                    "public_url": None, "receipt": {"via": "browseros-studio",
-                    "url": draft_url, "title": title, "status": "unverified"} if draft_url else None}
+            return uncertain("no URL after publish click; outcome unknown")
         return {"status": "success", "public_url": url,
-                "receipt": {"via": "browseros-studio", "url": url, "title": title}}
+                "receipt": {"via": "browseros-studio", "url": url, "title": intended_title,
+                            "no_reattach": True}}
 
     def readback(self, public_url: str) -> bool:
         if self.helper is None:

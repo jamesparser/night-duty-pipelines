@@ -124,6 +124,28 @@ end
 assert(#pins:GetChildren()==16 and counts.Road==6 and counts.Water==1 and counts.Home==4 and counts.KFS==1 and counts.Garage==1 and counts.Car==1 and counts.Farm==1 and counts.Plaza==1)
 assert(pins['KFS Sell Bay'].Value.Z == 48)
 local town = assert(workspace['Cluckers Town'])
+local sellBay, delivery = assert(town['KFS Sell Bay']),assert(town['KFS Delivery Lane'])
+assert(not sellBay.CanCollide and not sellBay.CanTouch and not sellBay.CanQuery)
+assert(sellBay.Material==roblox.Enum.Material.Asphalt and sellBay.Position==pins['KFS Sell Bay'].Value)
+assert(sellBay.ProximityPrompt.ActionText=='Sell drumsticks' and sellBay.ProximityPrompt.MaxActivationDistance==12)
+local laneDetails, approach = {},{}
+for _, p in delivery:GetChildren() do
+    assert(p.Anchored and not p.CanCollide and not p.CanTouch and not p.CanQuery)
+    laneDetails[p.Name] = (laneDetails[p.Name] or 0)+1
+    if p.Name=='Approach Chevron' then
+        local side = p.Position.Z > sellBay.Position.Z and 1 or -1
+        approach[side] = (approach[side] or 0)+1
+        assert(math.abs(p.Position.Z-sellBay.Position.Z)-p.Size.Z/2 > sellBay.Size.Z/2)
+        assert(math.abs(p.Position.X) < 8)
+    elseif p.Name=='Lane Marker' then
+        assert(math.abs(p.Position.X)-p.Size.X/2 > 8,'marker extends into the sale zone')
+    elseif p.Name=='Canopy Lamp' then
+        assert(p.PointLight.Brightness>0 and p.PointLight.Range==11)
+    end
+end
+assert(laneDetails['Cream Lane Edge']==2 and laneDetails['Lane Marker']==4 and laneDetails['Lane Reflector']==4)
+assert(approach[-1]==2 and approach[1]==2 and laneDetails['Canopy Lamp']==2)
+print('KFS lane passed: both approaches marked, four reflectors, lit canopy, sale prompt and map pin unchanged')
 local canal = assert(town['Canal Crossing'])
 local water, deck = assert(canal['Roost Canal']),assert(canal['Bridge Deck'])
 local crossing, bypass = town['Canal Crossing Road'],town['East Bypass']
