@@ -5,9 +5,10 @@ private") and the Publish button disabled, so the clip never goes public and
 daily_batch records "no youtube url". This script opens the video's detail
 page, clicks "Edit draft", opens the Visibility step, selects PUBLIC and saves.
 
-Usage: python src/publish_draft.py --id <videoId> [--tab <targetId>]
+Usage: python -m src.publish_draft --id <videoId> [--tab <targetId>] [--expect-title <title>]
 Exit 0 and print "PUBLIC <url>" only after anonymous playback confirms that
-this exact video is playable, public, and not unlisted.
+this exact video is playable, public, and not unlisted. When provided, the
+expected title must match both the Studio editor and the public player.
 """
 import argparse
 import json
@@ -23,7 +24,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 
 
-def public_ok(vid: str) -> bool:
+def public_ok(vid: str, expected_title: str | None = None) -> bool:
     try:
         req = urllib.request.Request(f"https://www.youtube.com/watch?v={vid}", headers={"User-Agent": UA})
         with urllib.request.urlopen(req, timeout=12) as response:
@@ -35,6 +36,7 @@ def public_ok(vid: str) -> bool:
         details = player.get("videoDetails", {})
         meta = player.get("microformat", {}).get("playerMicroformatRenderer", {})
         return (details.get("videoId") == vid and details.get("isPrivate") is False
+                and (expected_title is None or details.get("title") == expected_title)
                 and meta.get("isUnlisted") is False
                 and player.get("playabilityStatus", {}).get("status") == "OK")
     except (OSError, ValueError, AttributeError):
@@ -99,12 +101,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--id", required=True)
     ap.add_argument("--tab")
+    ap.add_argument("--expect-title", help="Exact title from the queued upload receipt")
     args = ap.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_-]{11}", args.id):
         ap.error("--id must be the exact 11-character video ID")
+    if args.expect_title is not None and not args.expect_title.strip():
+        ap.error("--expect-title must not be empty")
     url = f"https://studio.youtube.com/video/{args.id}/edit"
     public_url = f"https://www.youtube.com/shorts/{args.id}"
-    if public_ok(args.id):
+    if public_ok(args.id, args.expect_title):
         print("PUBLIC " + public_url, flush=True)
         return 0
 
@@ -112,8 +117,10 @@ def main():
     try:
         tab = Tab(args.tab)
         state = tab.js("({path:location.pathname, open:!!document.querySelector('ytcp-uploads-dialog')})", timeout=8)
-        if not state or state['open']:
-            raise RuntimeError("Studio is unresponsive or has an open upload dialog; left it untouched")
+        if state is None:
+            raise RuntimeError("Studio renderer did not return page state; left it untouched")
+        if state['open']:
+            raise RuntimeError("Studio already has an open upload dialog; left it untouched")
         tab.call("Emulation.setFocusEmulationEnabled", {"enabled": True})
         tab.call("Page.setWebLifecycleState", {"state": "active"})
         if state['path'] != f'/video/{args.id}/edit':
@@ -122,6 +129,10 @@ def main():
         path = tab.js("location.origin+location.pathname", timeout=8)
         if path != url:
             raise RuntimeError("Studio did not open the exact video")
+        if args.expect_title is not None:
+            title = tab.js("(() => {const field = document.querySelector('#title-textarea #textbox, #title-textarea [contenteditable=true]'); return (field?.innerText || field?.textContent || '').trim();})()", timeout=8)
+            if title != args.expect_title:
+                raise RuntimeError("Studio title does not match the queued upload; visibility unchanged")
         body = tab.js("(document.body.innerText||'').replace(/\\s+/g,' ').slice(0,120)") or ""
         print("page:", body[:90], flush=True)
 
@@ -142,7 +153,7 @@ def main():
             raise RuntimeError("Could not confirm Public or click the enabled Studio action; no upload attempted")
         time.sleep(6)
         for _ in range(6):
-            if public_ok(args.id):
+            if public_ok(args.id, args.expect_title):
                 print("PUBLIC " + public_url, flush=True)
                 return 0
             time.sleep(5)

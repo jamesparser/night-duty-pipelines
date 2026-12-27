@@ -36,6 +36,24 @@ class DraftRecoveryTests(unittest.TestCase):
         tab.click.assert_not_called()
         tab.close.assert_called_once_with()
 
+    def test_studio_title_mismatch_never_changes_visibility(self):
+        path = f'/video/{VIDEO}/edit'
+        tab = Mock()
+        tab.js.side_effect = [{'path': path, 'open': False}, 'https://studio.youtube.com' + path, 'captioned_en']
+        with patch('sys.argv', ['publish_draft', '--id', VIDEO, '--expect-title', 'Original title']), patch.object(draft, 'public_ok', return_value=False), patch.object(draft, 'Tab', return_value=tab):
+            self.assertEqual(draft.main(), 1)
+        tab.click.assert_not_called()
+        tab.close.assert_called_once_with()
+
+    def test_public_readback_requires_exact_title_when_supplied(self):
+        record = {'videoDetails': {'videoId': VIDEO, 'isPrivate': False, 'title': 'Original title'},
+                  'playabilityStatus': {'status': 'OK'},
+                  'microformat': {'playerMicroformatRenderer': {'isUnlisted': False}}}
+        body = ('var ytInitialPlayerResponse = ' + json.dumps(record) + ';').encode()
+        with patch.object(draft.urllib.request, 'urlopen', side_effect=lambda *_a, **_k: io.BytesIO(body)):
+            self.assertTrue(draft.public_ok(VIDEO, 'Original title'))
+            self.assertFalse(draft.public_ok(VIDEO, 'captioned_en'))
+
     def test_only_exact_public_playable_video_is_accepted(self):
         for vid, private, unlisted, status, expected in (
             (VIDEO, False, False, 'OK', True),

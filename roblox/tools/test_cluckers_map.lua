@@ -81,7 +81,8 @@ function terrain:FillBlock(cf,size,material)
 end
 local replicated = new('ReplicatedStorage')
 local input = {TouchEnabled=false}
-local debris = {AddItem=function() end}
+local debrisQueue = {}
+local debris = {AddItem=function(_, instance, lifetime) table.insert(debrisQueue,{instance,lifetime}) end}
 local closest, rayHit, rayCount
 rayCount = 0
 function workspace:GetPartBoundsInBox(_,_,params)
@@ -323,9 +324,18 @@ assert(rayCount==0,'driver has not bought a mount')
 fire:emit(passenger,chicken.Beak.Position)
 assert(rayCount==1 and not chicken.Parent)
 local loot = assert(town.Drumstick)
+assert(loot['Bone Shank'] and not loot.CanCollide and not loot.CanTouch and not loot.CanQuery)
+local tips = 0
+for _, piece in loot:GetChildren() do
+    if piece.Name=='Bone Tip' then
+        assert(not piece.CanCollide and not piece.CanTouch and not piece.CanQuery)
+        tips += 1
+    end
+end
+assert(tips==2)
 passengerRoot.CFrame = loot.CFrame
 loot.ProximityPrompt.Triggered:emit(passenger)
-assert(passenger.leaderstats.Drumsticks.Value==1 and not loot.Parent)
+assert(passenger.leaderstats.Drumsticks.Value==1 and not loot.Parent and not town['Golden Crumbs Burst'])
 passengerRoot.CFrame = town['KFS Sell Bay'].CFrame
 town['KFS Sell Bay'].ProximityPrompt.Triggered:emit(passenger)
 assert(passenger.leaderstats.Drumsticks.Value==0 and passenger.leaderstats.Cash.Value==110)
@@ -437,6 +447,20 @@ ownerCash.Value = 60
 use(coop,houseOwner,ownerRoot)
 use(coop,houseOwner,ownerRoot)
 assert(ownerCash.Value==15 and birdsInside()==1 and not coop.ProximityPrompt.Enabled)
+local booth = assert(town['KFS Golden Crumbs'])
+local key = 'Cluckers_GoldenCrumbs'
+use(booth,houseOwner,ownerRoot)
+assert(ownerCash.Value==15 and not houseOwner:GetAttribute(key),'effect was unaffordable')
+ownerCash.Value = 30
+ownerRoot.CFrame = pad.CFrame
+booth.ProximityPrompt.Triggered:emit(houseOwner)
+assert(ownerCash.Value==30 and not houseOwner:GetAttribute(key),'effect bought outside prompt range')
+use(booth,houseOwner,ownerRoot)
+assert(ownerCash.Value==5 and houseOwner:GetAttribute(key) and not guest:GetAttribute(key))
+use(booth,houseOwner,ownerRoot)
+assert(ownerCash.Value==5 and houseOwner:GetAttribute(key)==false)
+use(booth,houseOwner,ownerRoot)
+assert(ownerCash.Value==5 and houseOwner:GetAttribute(key)==true,'repeat equip should be free')
 local station = cottage['Nesting Coop']['Toy Plunger Station']
 use(station,guest,guestRoot)
 ownerRoot.CFrame = station.CFrame*roblox.CFrame.new(10,0,0)
@@ -448,8 +472,17 @@ use(station,houseOwner,ownerRoot)
 assert(birdsInside()==0 and #delayed==before+1)
 local interiorPickup = assert(town.Drumstick)
 assert((interiorPickup.Position-cottage['Cottage Floor'].Position).Magnitude<5)
+use(interiorPickup,guest,guestRoot)
+assert(interiorPickup.Parent==town and guest.leaderstats.Drumsticks.Value==0,'visitor collected owner loot')
 use(interiorPickup,houseOwner,ownerRoot)
-assert(houseOwner.leaderstats.Drumsticks.Value==1)
+assert(houseOwner.leaderstats.Drumsticks.Value==1 and not interiorPickup.Parent)
+local cleanup = debrisQueue[#debrisQueue]
+assert(cleanup[1]==town['Golden Crumbs Burst'] and cleanup[2]==.36)
+assert(#cleanup[1]:GetChildren()==6)
+for _, crumb in cleanup[1]:GetChildren() do
+    assert(crumb.Material==roblox.Enum.Material.Neon and not crumb.CanCollide and not crumb.CanTouch and not crumb.CanQuery)
+end
+print('pickup integration passed: shaped drumsticks, owner-only coop loot and earned cosmetic with timed cleanup')
 delayed[before+1]()
 assert(birdsInside()==1)
 use(station,houseOwner,ownerRoot)

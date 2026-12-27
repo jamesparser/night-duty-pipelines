@@ -258,19 +258,43 @@ local function buy(player, price)
     cash.Value -= price
     return true
 end
-local function drop(pos)
-    local stick = part(town,'Drumstick',Vector3.new(1.7,1,1),CFrame.new(pos.X,1,pos.Z),{231,153,66},Enum.PartType.Ball)
-    stick.CanCollide = false
-    loot[stick] = true
+local sparkleColor = {255,214,105}
+local function pickupSparkles(pos)
+    local effect = Instance.new('Folder',town)
+    effect.Name = 'Golden Crumbs Burst'
+    for i=1,6 do
+        local angle = i*math.pi/3
+        local x,z = pos.X+math.cos(angle)*.99,pos.Z+math.sin(angle)*.99
+        detail(effect,'Crumb',Vector3.new(.15,.27,.15),x,pos.Y+.36+(i%2)*.31,z,sparkleColor,Enum.Material.Neon)
+    end
+    game:GetService('Debris'):AddItem(effect,.36)
+end
+local function drop(pos, house)
+    local owner, coop = house and house.owner, house and house.coop
+    local stick = part(town,'Drumstick',Vector3.new(1.27,.84,.92),CFrame.new(pos.X,1,pos.Z),{202,103,40},Enum.PartType.Ball)
+    stick.CanCollide,stick.CanTouch,stick.CanQuery = false,false,false
+    stick.Material = Enum.Material.SmoothPlastic
+    local function bone(name,size,x,z)
+        local piece = part(stick,name,size,stick.CFrame*CFrame.new(x,-.09,z),cream,Enum.PartType.Ball)
+        piece.CanCollide,piece.CanTouch,piece.CanQuery = false,false,false
+    end
+    bone('Bone Shank',Vector3.new(.87,.28,.27),.62,0)
+    bone('Bone Tip',Vector3.new(.33,.31,.31),1.04,-.11)
+    bone('Bone Tip',Vector3.new(.33,.31,.31),1.04,.11)
     local function take(player)
         local stats = player:FindFirstChild('leaderstats')
-        if not loot[stick] or not stats then return end
+        if not loot[stick] or not stats or (house and (owner ~= player or house.owner ~= owner or house.coop ~= coop)) then return end
         loot[stick] = nil
         stats.Drumsticks.Value += 1
+        if upgrades[player] and upgrades[player].goldenCrumbs then pickupSparkles(stick.Position) end
         stick:Destroy()
     end
     prompt(stick,'Pick up',take)
-    task.delay(30,function() loot[stick] = nil; stick:Destroy() end)
+    stick.ProximityPrompt.RequiresLineOfSight = false
+    stick.ProximityPrompt.MaxActivationDistance = 6
+    task.delay(30,function()
+        if loot[stick] then loot[stick] = nil; stick:Destroy() end
+    end)
     loot[stick] = take
 end
 local function spillCash(victim, pos, armored)
@@ -321,14 +345,14 @@ local function chicken(x,z,house)
     chickens[p] = {home=p.Position, phase=math.random()*6.28, pieces=pieces, house=house}
     if house then house.bird = p end
 end
-local function popChicken(p)
+local function popChicken(p, collector)
     if not p then return end
     local d = chickens[p]
-    if not d then return end
+    if not d or (d.house and d.house.owner ~= collector) then return end
     chickens[p] = nil
     local house, coop = d.house, d.house and d.house.coop
     if house then house.bird = nil end
-    drop(house and d.home + Vector3.new(1,0,2) or p.Position + Vector3.new(0,0,-2))
+    drop(house and d.home + Vector3.new(1,0,2) or p.Position + Vector3.new(0,0,-2), house)
     p:Destroy()
     task.delay(9,function()
         if not house or (house.coop == coop and coop and not house.bird) then
@@ -349,6 +373,21 @@ local function sell(player)
     stats.Drumsticks.Value = 0
 end
 prompt(bay,'Sell drumsticks',sell)
+local crumbs = detail(town,'KFS Golden Crumbs',Vector3.new(1.4,.85,1.4),-19.7,1.15,58.2,sparkleColor,Enum.Material.Neon)
+detail(town,'Crumbs Display Stand',Vector3.new(.9,.95,.9),-19.7,.48,58.2,red,concrete)
+sign(crumbs,'Golden Crumbs  |  $25 once per session')
+prompt(crumbs,'Toggle pickup sparkle',function(player)
+    local u = upgrades[player]
+    if not u then return end
+    if not u.ownsGoldenCrumbs then
+        if not buy(player,25) then return end
+        u.ownsGoldenCrumbs = true
+    end
+    u.goldenCrumbs = not u.goldenCrumbs
+    player:SetAttribute('Cluckers_GoldenCrumbs',u.goldenCrumbs)
+end)
+crumbs.ProximityPrompt.MaxActivationDistance = 5
+crumbs.ProximityPrompt.RequiresLineOfSight = false
 -- A roadside workshop with an open forecourt. Keep every decorative piece
 -- inert: only the workshop shell should stop a car or block a plunger ray.
 local garage = Instance.new('Folder',town)
@@ -501,7 +540,7 @@ for i, spot in {{-48,-48},{-48,48},{48,-48},{48,48}} do
         detail(set,'Nest Shelf',Vector3.new(4.95,.18,2.96),x-4.65,2.17,z-3.82,{146,89,57},wood)
         local perch = detail(set,'Toy Plunger Station',Vector3.new(.9,1.05,.9),x-4,.71,z-.3,{110,65,53},wood)
         prompt(perch,'Pop coop chicken',function(p)
-            if h.owner == p and h.coop == set then popChicken(h.bird) end
+            if h.owner == p and h.coop == set then popChicken(h.bird,p) end
         end)
         perch.ProximityPrompt.MaxActivationDistance = 5
         chicken(x-3.6,z-2.4,h)
@@ -656,8 +695,8 @@ fire.OnServerEvent:Connect(function(player, target)
     end
     if not result then return end
     local hit = result.Instance
-    if chickens[hit] then popChicken(hit); return end
-    if chickens[hit.Parent] then popChicken(hit.Parent); return end
+    if chickens[hit] then popChicken(hit,player); return end
+    if chickens[hit.Parent] then popChicken(hit.Parent,player); return end
     for victim, c in cars do
         if c ~= car and hit:IsDescendantOf(c.model) then
             local driver = c.seat.Occupant
@@ -758,7 +797,7 @@ RunService.Heartbeat:Connect(function(dt)
             if math.abs(c.speed)>5 then
                 for p,d in chickens do
                     if (p.Position-pos).Magnitude<4.5 then
-                        popChicken(p)
+                        popChicken(p,player)
                     end
                 end
             end
