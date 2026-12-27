@@ -44,8 +44,8 @@ arrow.ZIndex, arrow.TextStrokeTransparency, arrow.Visible = 4,0,false
 local function mapPosition(pos)
     return UDim2.fromScale(math.clamp(.5+pos.X/240,.045,.955),math.clamp(.5+pos.Z/240,.045,.955))
 end
-local colors = {KFS=Color3.fromRGB(159,55,43), Garage=Color3.fromRGB(49,92,136), Home=Color3.fromRGB(121,77,140), Car=Color3.fromRGB(31,110,101), Farm=Color3.fromRGB(104,89,47)}
-local pinText = {KFS='KFS', Garage='G', Home='H', Car='C', Farm='FARM'}
+local colors = {KFS=Color3.fromRGB(159,55,43), Garage=Color3.fromRGB(49,92,136), Home=Color3.fromRGB(121,77,140), Car=Color3.fromRGB(31,110,101), Farm=Color3.fromRGB(104,89,47), Plaza=Color3.fromRGB(63,93,112)}
+local pinText = {KFS='KFS', Garage='G', Home='H', Car='C', Farm='FARM', Plaza='PLZ'}
 local drawn = {}
 local function drawPin(pin)
     if not pin:IsA('Vector3Value') or drawn[pin] then return end
@@ -58,7 +58,7 @@ local function drawPin(pin)
         lane.Size, lane.BackgroundColor3, lane.BorderSizePixel = UDim2.fromScale(size.X/240,size.Z/240),ink,0
         drawn[pin] = lane
     elseif pinText[kind] then
-        local wide = kind=='KFS' or kind=='Farm'
+        local wide = kind=='KFS' or kind=='Farm' or kind=='Plaza'
         local icon = label(map,pin.Name,pinText[kind],UDim2.fromOffset(wide and 27 or 13,13),mapPosition(pin.Value),Vector2.new(.5,.5),colors[kind],cream,9)
         icon.ZIndex = 2
         Instance.new('UICorner',icon).CornerRadius = UDim.new(0,3)

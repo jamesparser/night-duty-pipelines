@@ -117,6 +117,44 @@ local cars, chickens, loot = {}, {}, {}
 local upgrades, lastShot = {}, {}
 local blockers, houseFor = {storefront}, {}
 
+-- A roadside plaza gives the west end of Farm Road its own silhouette.
+-- Only tower cores block cars; facade pieces do not intercept shots or wheels.
+do
+    local plaza = Instance.new('Folder',town)
+    plaza.Name = 'Roost Square'
+    local limestone, slate, glass = {196,184,162},{45,61,68},{77,122,145}
+    local marker = marked(detail(plaza,'Roost Square',Vector3.new(51,.12,26),-62,.08,-101,limestone,concrete),'Plaza')
+    local entrance = detail(plaza,'Plaza Access',Vector3.new(11,.09,10),-62,.047,-87.5,slate,asphalt)
+    sign(entrance,'Roost Square')
+    for _, tower in {{x=-76,width=17,height=25},{x=-47,width=15,height=19}} do
+        local x,w,h = tower.x,tower.width,tower.height
+        local core = part(plaza,'Tower Core',Vector3.new(w,h,14),CFrame.new(x,h/2,-105),slate)
+        core.Material = concrete
+        table.insert(blockers,core)
+        detail(plaza,'Roof Cornice',Vector3.new(w+.7,.46,14.65),x,h+.19,-105,slate,Enum.Material.Metal)
+        detail(plaza,'Setback Penthouse',Vector3.new(w*.57,2.9,7.2),x,h+1.62,-106,slate,Enum.Material.Metal)
+        for y=5,h-1,3 do
+            detail(plaza,'Glazed Ribbon',Vector3.new(w-1.1,2.32,.15),x,y,-97.93,glass,Enum.Material.Glass)
+            for _, edge in {-1,1} do
+                detail(plaza,'Side Glazing',Vector3.new(.16,2.32,12.7),x+edge*(w/2+.055),y,-105,glass,Enum.Material.Glass)
+            end
+        end
+        for dx=-w/2+1.5,w/2-1.4,2.5 do
+            detail(plaza,'Curtain-wall Mullion',Vector3.new(.14,h-3,.2),x+dx,h/2+1.45,-97.81,slate,Enum.Material.Metal)
+        end
+        detail(plaza,'Lobby Canopy',Vector3.new(w*.77,.25,2.2),x,3.65,-97.01,slate,Enum.Material.Metal)
+        detail(plaza,'Lobby Light',Vector3.new(w*.69,.06,.15),x,3.51,-96.12,cream,Enum.Material.Neon)
+    end
+    for _, dx in {-9,9} do
+        local x = marker.Position.X+dx
+        detail(plaza,'Bench Seat',Vector3.new(3.9,.27,.95),x,.91,-91.65,limestone,concrete)
+        local lamp = detail(plaza,'Plaza Lantern',Vector3.new(.47,.52,.47),x,3.2,-92.8,cream,Enum.Material.Neon)
+        detail(plaza,'Lantern Post',Vector3.new(.21,3.1,.21),x,1.55,-92.8,slate,Enum.Material.Metal)
+        local light = Instance.new('PointLight',lamp)
+        light.Color,light.Range,light.Brightness = Color3.fromRGB(255,229,177),9,.45
+    end
+end
+
 -- The farm is a drive-in landmark, not just a sign on the existing road.
 -- The field and dressing never catch a wheel or block a shot; barn/silo do.
 local farm = Instance.new('Folder',town)

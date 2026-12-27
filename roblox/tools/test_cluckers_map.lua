@@ -115,9 +115,28 @@ for _, pin in pins:GetChildren() do
         assert(scene.Position == pin.Value and scene.Size == pin:GetAttribute('Footprint'))
     end
 end
-assert(#pins:GetChildren()==13 and counts.Road==5 and counts.Home==4 and counts.KFS==1 and counts.Garage==1 and counts.Car==1 and counts.Farm==1)
+assert(#pins:GetChildren()==14 and counts.Road==5 and counts.Home==4 and counts.KFS==1 and counts.Garage==1 and counts.Car==1 and counts.Farm==1 and counts.Plaza==1)
 assert(pins['KFS Sell Bay'].Value.Z == 48)
 local town = assert(workspace['Cluckers Town'])
+local plaza = assert(town['Roost Square'])
+assert(pins['Roost Square'].Value == plaza['Roost Square'].Position)
+local access, square, road = plaza['Plaza Access'],plaza['Roost Square'],town['Farm Road']
+assert(access.Position.Z+access.Size.Z/2 >= road.Position.Z-road.Size.Z/2)
+assert(access.Position.Z-access.Size.Z/2 <= square.Position.Z+square.Size.Z/2)
+local towers, lanterns, glazing = 0,0,0
+for _, p in plaza:GetChildren() do
+    if p.Name == 'Tower Core' then
+        towers += 1
+        assert(p.Position.Z+p.Size.Z/2 < access.Position.Z-access.Size.Z/2)
+        assert(p.CanCollide ~= false and p.CanQuery ~= false)
+    else
+        assert(not p.CanCollide and not p.CanQuery and not p.CanTouch, p.Name)
+    end
+    if p.Name == 'Glazed Ribbon' then glazing += 1; assert(p.Material == roblox.Enum.Material.Glass) end
+    if p.Name == 'Plaza Lantern' then lanterns += 1; assert(p.PointLight.Brightness > 0) end
+end
+assert(towers==2 and lanterns==2 and glazing>=10)
+print('Roost Square passed: road access, two tower cores, inert glazed facades, lights and map marker')
 for _, name in {'West Bypass','East Bypass'} do
     local side = assert(town[name])
     assert(side.Material == roblox.Enum.Material.Asphalt and side.CanCollide == false and side.CanQuery == false)
@@ -182,6 +201,7 @@ run.RenderStepped:emit(.1)
 local hud = assert(gui.CluckersHud)
 local map = assert(hud.TownMap)
 for _, pin in pins:GetChildren() do assert(map[pin.Name],pin.Name) end
+assert(map['Roost Square'].Text=='PLZ' and map['Roost Square'].ZIndex==2)
 assert(map.AnchorPoint.Y == 1)
 assert(hud.Wallet.Text == '$50  |  3 drumsticks')
 assert(map.Heading.Visible and math.abs(map.Heading.Position.Y.Scale-.7) < .001)
@@ -194,7 +214,7 @@ local mobileGui = new('PlayerGui')
 players.LocalPlayer = setmetatable({_children={mobileGui,scripts},_attrs={}},mt)
 eval(source,'client touch')
 assert(mobileGui.CluckersHud.TownMap.AnchorPoint.Y == 0)
-print('map smoke passed: five roads with four loop junctions, eight landmarks, wallet, heading, respawn, and touch placement')
+print('map smoke passed: five roads with four loop junctions, nine landmarks, wallet, heading, respawn, and touch placement')
 
 local town = assert(workspace['Cluckers Town'])
 local pad = assert(town['Car Pickup'])
