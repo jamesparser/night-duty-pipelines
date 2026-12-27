@@ -266,7 +266,7 @@ local function addDriver(name)
     driver.leaderstats.Cash.Value, driver.leaderstats.Drumsticks.Value = 100,0
     return driver,driverRoot,hum
 end
-local driver,_,driverHum = addDriver('Driver')
+local driver,driverRoot,driverHum = addDriver('Driver')
 local passenger,passengerRoot,passengerHum = addDriver('Passenger')
 local rival,_,rivalHum = addDriver('Rival')
 pad.ProximityPrompt.Triggered:emit(driver)
@@ -352,6 +352,33 @@ visit('Speed',30,'Cluckers_speed')
 visit('Armor',40,'Cluckers_armor')
 visit('Roof Plunger',60,'Cluckers_roof')
 print('workshop integration passed: three lit bays outside Main Street, inert trim, live map pin, paid upgrades and repeat protection')
+
+local function selectPaint(name, actor, root, near)
+    local swatch = assert(workshop[name])
+    root.CFrame = near and swatch.CFrame or pad.CFrame
+    swatch.ProximityPrompt.Triggered:emit(actor)
+end
+local driverCash = driver.leaderstats.Cash
+local originalPaint, chassisColor = car['Rally body'].Color, car.Chassis.Color
+local copper = roblox.Color3.fromRGB(188,87,52)
+driverCash.Value = 19
+selectPaint('Sunset Copper',driver,driverRoot,true)
+assert(driverCash.Value == 19 and car['Rally body'].Color == originalPaint,'unaffordable paint applied')
+driverCash.Value = 30
+selectPaint('Sunset Copper',driver,driverRoot,false)
+assert(driverCash.Value == 30 and car['Rally body'].Color == originalPaint,'distant paint applied')
+selectPaint('Sunset Copper',driver,driverRoot,true)
+assert(driverCash.Value == 10 and car['Rally body'].Color == copper and car['Painted roof'].Color == copper)
+assert(car.Chassis.Color == chassisColor and otherCar['Rally body'].Color == originalPaint,'paint changed another car or the chassis')
+selectPaint('Roost Teal',driver,driverRoot,true)
+assert(driverCash.Value == 10 and car['Rally body'].Color == originalPaint)
+selectPaint('Sunset Copper',driver,driverRoot,true)
+assert(driverCash.Value == 10 and car['Rally body'].Color == copper,'owned paint charged again')
+driverRoot.CFrame = pad.CFrame
+pad.ProximityPrompt.Triggered:emit(driver)
+local paintedReplacement = assert(town['Driver Car'])
+assert(paintedReplacement ~= car and not car.Parent and paintedReplacement['Rally body'].Color == copper)
+print('paint integration passed: proximity and price, single unlock, isolated trim and retained paint on replacement')
 
 for i=1,4 do
     local name = 'House '..i

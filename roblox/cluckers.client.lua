@@ -110,6 +110,13 @@ local function plunger(_, state)
     end
     return Enum.ContextActionResult.Sink
 end
+-- ViewportPointToRay uses the full viewport, not the inset HUD area.
+local aimGui = Instance.new('ScreenGui',gui.Parent)
+aimGui.Name, aimGui.ResetOnSpawn = 'CluckersAim',false
+aimGui.ScreenInsets = Enum.ScreenInsets.None
+aimGui.Enabled = false
+local reticle = label(aimGui,'Reticle','+',UDim2.fromOffset(24,24),UDim2.fromScale(.5,.5),Vector2.new(.5,.5),nil,cream,22)
+reticle.TextStrokeTransparency = 0
 local fireBound = false
 local controls = require(player:WaitForChild('PlayerScripts'):WaitForChild('PlayerModule')):GetControls()
 local elapsed = 0
@@ -120,6 +127,7 @@ game:GetService('RunService').RenderStepped:Connect(function(dt)
     updateDashboard()
     local role = drivingRole()
     local armed = not not canFire(role)
+    aimGui.Enabled = armed and input.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse
     if armed ~= fireBound then
         fireBound = armed
         if armed then

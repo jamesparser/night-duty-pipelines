@@ -395,6 +395,37 @@ upgradePrompt('Speed','speed',30,23,-3)
 upgradePrompt('Armor','armor',40,23,5)
 upgradePrompt('Roof Plunger','roof',60,23,13)
 
+-- Paint is a session unlock. Only the owner's exterior panels change; the
+-- collision envelope, seats, and handling never depend on the paint color.
+local paints = {
+    {'Roost Teal',{31,139,151},0},
+    {'Sunset Copper',{188,87,52},20},
+    {'Orchard Plum',{117,79,150},20},
+}
+for i, style in paints do
+    local x,z = 27.6, 1+(i-1)*8
+    local swatch = detail(garage,style[1],Vector3.new(1.75,1.08,1.75),x,.6,z,style[2],metal)
+    detail(garage,'Paint Stand',Vector3.new(.67,.64,.67),x,.33,z,graphite,metal)
+    sign(swatch,style[1]..(style[3]>0 and (' | $'..style[3]..' once') or ' | Free'))
+    prompt(swatch,'Select paint',function(player)
+        local u = upgrades[player]
+        if not u then return end
+        if style[3]>0 and not (u.paints and u.paints[i]) then
+            if not buy(player,style[3]) then return end
+            u.paints = u.paints or {}
+            u.paints[i] = true
+        end
+        u.paint = i
+        local car = cars[player]
+        if car then
+            local color = Color3.fromRGB(table.unpack(style[2]))
+            for _, panel in car.paintPanels do panel.Color = color end
+        end
+    end)
+    swatch.ProximityPrompt.MaxActivationDistance = 5
+    swatch.ProximityPrompt.RequiresLineOfSight = false
+end
+
 -- Walk-in cottages: leave a real doorway and give the cash purchases an interior.
 local houseColors = {{181,127,102},{211,177,123},{145,167,148},{150,162,183}}
 for i, spot in {{-48,-48},{-48,48},{48,-48},{48,48}} do
@@ -508,8 +539,10 @@ prompt(pad,'Get car',function(player)
     if cars[player] then cars[player].model:Destroy() end
     local model = Instance.new('Model',town)
     model.Name = player.Name..' Car'
-    local paint, dark, rim = {31,139,151},{31,36,42},{191,204,210}
-    local body = part(model,'Chassis',Vector3.new(5,1.4,8),cf,paint)
+    local paint = paints[(upgrades[player] or {}).paint or 1][2]
+    local paintPanels = {}
+    local dark, rim = {31,36,42},{191,204,210}
+    local body = part(model,'Chassis',Vector3.new(5,1.4,8),cf,paints[1][2])
     body.Transparency = 1 -- sole gameplay collision/query envelope
     model.PrimaryPart = body
     local function trim(name,size,localCF,color,material,shape,className)
@@ -523,12 +556,12 @@ prompt(pad,'Get car',function(player)
     end
     local metal, glass, rubber, neon = Enum.Material.Metal, Enum.Material.Glass, Enum.Material.Rubber, Enum.Material.Neon
     local cylinder = Enum.PartType.Cylinder
-    solid('Rally body',Vector3.new(4.65,.98,5.25),0,-.07,0,paint,metal)
+    table.insert(paintPanels,solid('Rally body',Vector3.new(4.65,.98,5.25),0,-.07,0,paint,metal))
     for _, signZ in {-1,1} do
-        trim('Tapered end',Vector3.new(4.46,.82,1.42),CFrame.new(0,-.12,signZ*3.27)*CFrame.Angles(0,signZ==-1 and 0 or math.pi,0),paint,metal,nil,'WedgePart')
+        table.insert(paintPanels,trim('Tapered end',Vector3.new(4.46,.82,1.42),CFrame.new(0,-.12,signZ*3.27)*CFrame.Angles(0,signZ==-1 and 0 or math.pi,0),paint,metal,nil,'WedgePart'))
         solid('Bumper',Vector3.new(4.4,.38,.21),0,-.39,signZ*3.83,dark,rubber)
     end
-    solid('Painted roof',Vector3.new(3.73,.22,2.15),0,1.5,.27,paint,metal)
+    table.insert(paintPanels,solid('Painted roof',Vector3.new(3.73,.22,2.15),0,1.5,.27,paint,metal))
     for _, signZ in {-1,1} do
         local p = trim('Sloped glazing',Vector3.new(3.65,.082,1.43),CFrame.new(0,.96,.3+signZ*1.49)*CFrame.Angles(signZ*.69,0,0),{66,117,135},glass)
         p.Transparency, p.Reflectance = .27,.12
@@ -565,7 +598,7 @@ prompt(pad,'Get car',function(player)
     local turret = part(model,'Toy Plunger Mount',Vector3.new(2.5,.55,.55),cf*CFrame.new(0,1.97,-1.6),{192,70,57},Enum.PartType.Cylinder)
     turret.CanCollide = false
     turret.CFrame *= CFrame.Angles(0,math.pi/2,0)
-    local car = {model=model,seat=seat,passenger=passenger,turret=turret,speed=0,throttle=0,turn=0,last=0}
+    local car = {model=model,seat=seat,passenger=passenger,turret=turret,paintPanels=paintPanels,speed=0,throttle=0,turn=0,last=0}
     cars[player] = car
     seat:GetPropertyChangedSignal('Occupant'):Connect(function()
         if cars[player] ~= car then return end
