@@ -255,14 +255,44 @@ for _, p in plaza:GetChildren() do
         towers += 1
         assert(p.Position.Z+p.Size.Z/2 < access.Position.Z-access.Size.Z/2)
         assert(p.CanCollide ~= false and p.CanQuery ~= false)
-    else
+    elseif p.ClassName ~= 'Folder' then
         assert(not p.CanCollide and not p.CanQuery and not p.CanTouch, p.Name)
     end
     if p.Name == 'Glazed Ribbon' then glazing += 1; assert(p.Material == roblox.Enum.Material.Glass) end
     if p.Name == 'Plaza Lantern' then lanterns += 1; assert(p.PointLight.Brightness > 0) end
 end
 assert(towers==2 and lanterns==2 and glazing>=10)
-print('Roost Square passed: road access, two tower cores, inert glazed facades, lights and map marker')
+local fountain = assert(plaza['Roost Square Fountain'])
+local basin, pool, crown = fountain['Stone Basin'],fountain['Pool Surface'],fountain['Bronze Crown']
+assert(basin.Anchored and basin.Shape==roblox.Enum.PartType.Cylinder and basin.CanCollide~=false)
+assert(basin.CFrame.RightVector.Y>.99 and pool.Material==roblox.Enum.Material.Glass)
+local radius = fountain['Limestone Rim'].Size.Z/2
+assert(basin.Position.Z+radius<access.Position.Z-access.Size.Z/2,'fountain blocks front access')
+for _, p in plaza:GetChildren() do
+    if p.Name=='Tower Core' then
+        assert(math.abs(p.Position.X-basin.Position.X)-p.Size.X/2-radius>=2,'fountain leaves no side path')
+    end
+end
+for _, p in fountain:GetChildren() do
+    assert(p.Anchored and p.Shape==roblox.Enum.PartType.Cylinder)
+    if p~=basin then assert(not p.CanCollide and not p.CanTouch and not p.CanQuery,p.Name) end
+end
+local seenDirections, jets = {},0
+for _, jet in crown:GetChildren() do
+    if jet.ClassName=='Beam' then
+        assert(jet.Attachment0.Parent==crown and jet.Attachment1.Parent==pool and jet.FaceCamera)
+        local start, finish = crown.CFrame*jet.Attachment0.CFrame,pool.CFrame*jet.Attachment1.CFrame
+        local delta = finish.Position-pool.Position
+        local horizontal = roblox.Vector3.new(delta.X,0,delta.Z)
+        assert(horizontal.Magnitude<pool.Size.Z/2 and finish.Position.Y<start.Position.Y)
+        assert(start.RightVector.Y>0 and finish.RightVector.Y<0 and finish.RightVector:Dot(horizontal)>0)
+        local direction = string.format('%.0f,%.0f',math.round(horizontal.Unit.X),math.round(horizontal.Unit.Z))
+        assert(not seenDirections[direction],'two jets point in the same direction')
+        seenDirections[direction],jets = true,jets+1
+    end
+end
+assert(jets==4,'missing fountain jets')
+print('Roost Square passed: tower facades, lights, map marker, fountain jets and clear approach and side paths')
 for _, name in {'West Bypass','East Bypass'} do
     local side = assert(town[name])
     assert(side.Material == roblox.Enum.Material.Asphalt and side.CanCollide == false and side.CanQuery == false)

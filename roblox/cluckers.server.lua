@@ -250,7 +250,7 @@ do
 end
 
 -- A roadside plaza gives the west end of Farm Road its own silhouette.
--- Only tower cores block cars; facade pieces do not intercept shots or wheels.
+-- Tower cores and the fountain basin block cars; ornament stays out of collision and queries.
 do
     local plaza = Instance.new('Folder',town)
     plaza.Name = 'Roost Square'
@@ -258,6 +258,49 @@ do
     local marker = marked(detail(plaza,'Roost Square',Vector3.new(51,.12,26),-62,.08,-101,limestone,concrete),'Plaza')
     local entrance = detail(plaza,'Plaza Access',Vector3.new(11,.09,10),-62,.047,-87.5,slate,asphalt)
     sign(entrance,'Roost Square')
+
+    -- Round fountain sits behind the forecourt, between the two towers.
+    -- Its low basin is the only physical piece; the water and streams are visual.
+    local fountain = Instance.new('Folder',plaza)
+    fountain.Name = 'Roost Square Fountain'
+    local fx,fz = marker.Position.X,-103
+    local cylinderAxis = CFrame.Angles(0,0,math.pi/2)
+    local basin = part(fountain,'Stone Basin',Vector3.new(.85,6.6,6.6),
+        CFrame.new(fx,.49,fz)*cylinderAxis,{122,128,128},Enum.PartType.Cylinder)
+    basin.Material = Enum.Material.Slate
+    table.insert(blockers,basin)
+    local function roundDetail(name,height,diameter,y,color,material)
+        local p = detail(fountain,name,Vector3.new(height,diameter,diameter),fx,y,fz,color,material)
+        p.Shape = Enum.PartType.Cylinder
+        p.CFrame = p.CFrame*cylinderAxis
+        return p
+    end
+    roundDetail('Limestone Rim',.18,6.8,1.0,limestone,Enum.Material.Limestone)
+    local water = roundDetail('Pool Surface',.055,6.13,1.095,{56,120,146},Enum.Material.Glass)
+    water.Reflectance = .22
+    roundDetail('Bronze Pedestal',1.32,1.15,1.74,{126,98,62},Enum.Material.Metal)
+    local cap = roundDetail('Bronze Crown',.28,1.65,2.46,{178,143,84},Enum.Material.Metal)
+    for _, axes in {{1,0},{0,1},{-1,0},{0,-1}} do
+        local direction = Vector3.new(axes[1],0,axes[2])
+        local startPoint = Instance.new('Attachment',cap)
+        local endPoint = Instance.new('Attachment',water)
+        -- Beam tangents use each attachment's local +X axis.
+        local outTangent = (direction+Vector3.new(0,.64,0)).Unit
+        local downTangent = (direction-Vector3.new(0,1.65,0)).Unit
+        local function tangentFrame(position,tangent)
+            local up = (Vector3.yAxis-tangent*tangent.Y).Unit
+            return CFrame.fromMatrix(position,tangent,up)
+        end
+        startPoint.CFrame = cap.CFrame:ToObjectSpace(tangentFrame(cap.Position+direction*.53,outTangent))
+        endPoint.CFrame = water.CFrame:ToObjectSpace(tangentFrame(water.Position+direction*2.6+Vector3.new(0,.035,0),downTangent))
+        local jet = Instance.new('Beam',cap)
+        jet.Name = 'Fountain Jet'
+        jet.Attachment0,jet.Attachment1 = startPoint,endPoint
+        jet.FaceCamera,jet.Segments,jet.Width0,jet.Width1 = true,10,.12,.06
+        jet.CurveSize0,jet.CurveSize1 = .89,1.14
+        jet.LightEmission = .3
+    end
+
     for _, tower in {{x=-76,width=17,height=25},{x=-47,width=15,height=19}} do
         local x,w,h = tower.x,tower.width,tower.height
         local core = part(plaza,'Tower Core',Vector3.new(w,h,14),CFrame.new(x,h/2,-105),slate)
