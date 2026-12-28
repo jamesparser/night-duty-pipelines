@@ -193,8 +193,52 @@ for _, p in town:GetChildren() do
             or math.abs(p.Position.Z-water.Position.Z)>=(p.Size.Z+water.Size.Z)/2,'meadow covers water')
     end
 end
-assert(rails==8 and lights==4 and shore==4)
-print('canal integration passed: two terrain layers, no grass over water, solid bridge, rails, four lanterns and a bypass connection')
+assert(rails==10 and lights==4 and shore==4)
+local promenade = assert(canal['Roost Canal Promenade'])
+local walks, lamps, strips = 0,0,0
+local steps = {[-1]={},[1]={}}
+local gates = {[-1]={},[1]={}}
+for _, p in canal:GetChildren() do
+    if p.Name=='Canal End Rail' then
+        local inner = math.abs(p.Position.X-water.Position.X)-p.Size.X/2
+        assert(inner>2.19 and inner<2.21)
+        local side = math.sign(p.Position.Z)
+        gates[side][math.sign(p.Position.X-water.Position.X)] = inner
+    end
+end
+for _, p in promenade:GetChildren() do
+    if p.Name=='Canal Exit Step' then
+        assert(p.CanCollide~=false and not p.CanTouch and p.Size.X==4)
+        assert(p.Position.X==water.Position.X and p.Material==roblox.Enum.Material.Concrete)
+        table.insert(steps[math.sign(p.Position.Z)],p)
+    else
+        assert(not p.CanCollide and not p.CanTouch and not p.CanQuery,p.Name)
+        if p.Name=='Waterside Walk' then
+            walks += 1
+            assert(math.abs(p.Position.Z)-p.Size.Z/2 >= 5.5)
+            assert(math.abs(p.Position.X-water.Position.X)-p.Size.X/2 > water.Size.X/2)
+        elseif p.Name=='Path Bollard' then
+            lamps += 1
+            assert(p.PointLight.Range==7 and p.PointLight.Brightness>0)
+        elseif p.Name=='Step Safety Strip' then
+            strips += 1
+        end
+    end
+end
+assert(walks==4 and lamps==12 and strips==20)
+for direction, bank in steps do
+    assert(#bank==10 and gates[direction][-1] and gates[direction][1])
+    table.sort(bank,function(a,b) return math.abs(a.Position.Z)<math.abs(b.Position.Z) end)
+    local prior = -8
+    for i, tread in bank do
+        local top = tread.Position.Y+tread.Size.Y/2
+        assert(math.abs(top-prior-.8)<.001,'stairs are not evenly stepped')
+        if i>1 then assert(math.abs(tread.Position.Z-bank[i-1].Position.Z)<tread.Size.Z) end
+        prior = top
+    end
+    assert(math.abs(prior)<.001 and math.abs(bank[10].Position.Z)+bank[10].Size.Z/2>64,'stairs do not reach meadow')
+end
+print('canal integration passed: two terrain layers, solid bridge, bypass link, four lit walks and two 10-step pedestrian exits')
 local plaza = assert(town['Roost Square'])
 assert(pins['Roost Square'].Value == plaza['Roost Square'].Position)
 local access, square, road = plaza['Plaza Access'],plaza['Roost Square'],town['Farm Road']

@@ -188,7 +188,11 @@ do
         detail(canal,'Turquoise Cap',Vector3.new(w+.09,.12,d+.09),x,1.55,z,blue,Enum.Material.Metal)
     end
     for _, direction in {-1,1} do
-        rail('Canal End Rail',74,63.85*direction,21,.34)
+        -- The 4.4-stud opening fits an avatar and is smaller than the
+        -- scripted car's 4.8-stud minimum collision envelope.
+        for _, edge in {-1,1} do
+            rail('Canal End Rail',74+6.35*edge,63.85*direction,8.3,.34)
+        end
     end
     for _, side in {-1,1} do
         rail('Bridge Rail',74,side*5.14,21,.34)
@@ -204,6 +208,45 @@ do
     end
     local guide = detail(canal,'Canal Signpost',Vector3.new(.28,2.4,.28),56,1.2,5.7,iron,Enum.Material.Metal)
     sign(guide,'Canal Crossing  |  East Bypass')
+
+    -- Illuminated promenade on both banks, clear of the driveable approaches.
+    -- Egress steps follow the canal to pedestrian gaps in the end rails.
+    local promenade = Instance.new('Folder',canal)
+    promenade.Name = 'Roost Canal Promenade'
+    local boardColor, brass = {147,113,78},{237,177,77}
+    for _, side in {-1,1} do
+        local x = 74+13.15*side
+        for _, direction in {-1,1} do
+            local z = 34.5*direction
+            detail(promenade,'Waterside Walk',Vector3.new(4.7,.12,57),x,.07,z,boardColor,Enum.Material.WoodPlanks)
+            detail(promenade,'Walk Edge Inlay',Vector3.new(.1,.022,57),x+1.85*side,.139,z,brass,Enum.Material.Metal)
+            for _, offset in {12,29,47} do
+                local lightZ = (8+offset)*direction
+                local stem = detail(promenade,'Bollard Stem',Vector3.new(.62,.25,.25),x+1.8*side,.5,lightZ,iron,Enum.Material.Metal)
+                stem.Shape = Enum.PartType.Cylinder
+                stem.CFrame *= CFrame.Angles(0,0,math.pi/2)
+                local lamp = detail(promenade,'Path Bollard',Vector3.new(.23,.28,.28),stem.Position.X,.87,lightZ,cream,Enum.Material.Neon)
+                lamp.Shape = Enum.PartType.Ball
+                local light = Instance.new('PointLight',lamp)
+                light.Color,light.Range,light.Brightness = Color3.fromRGB(255,211,141),7,.38
+            end
+        end
+    end
+    for _, direction in {-1,1} do
+        -- Tops rise from the sand bed at -8 in sub-stud increments. At each
+        -- canal end the last tread meets the meadow at exactly ground height.
+        for i=1,10 do
+            local top = -8+.8*i
+            local bottom = -8.1
+            local tread = part(promenade,'Canal Exit Step',Vector3.new(4,top-bottom,1.24),
+                CFrame.new(74,(top+bottom)/2,direction*(52.4+1.2*i)),{129,132,116})
+            tread.Material = concrete
+            tread.CanTouch = false
+            detail(promenade,'Step Safety Strip',Vector3.new(3.82,.026,.16),74,top+.014,
+                tread.Position.Z-.47*direction,brass,Enum.Material.Metal)
+        end
+        -- Both end-rail openings stay centered over these steps.
+    end
 end
 
 -- A roadside plaza gives the west end of Farm Road its own silhouette.

@@ -1,0 +1,79 @@
+{
+  "project_id": "hrkarenpass_curriculo_pt_20261228",
+  "brand": "HR Karen Pass",
+  "site": "hrkarenpass.com",
+  "title": "Seu currículo mostra por que você serve para a vaga? | HR Karen Pass",
+  "description": "Um exemplo fictício de como trocar uma frase vaga por uma experiência concreta, seguido de uma demonstração do HR Karen Pass em uma vaga real. Adapte o currículo sem inventar experiência. Acesso por 30 dias: US$ 39 em cripto ou US$ 49 no cartão. Sem assinatura. https://hrkarenpass.com",
+  "languages": [
+    "pt"
+  ],
+  "destinations": [
+    "youtube"
+  ],
+  "max_total_s": 60,
+  "narration": "Você tem experiência, manda currículo e nem chega à entrevista. Antes de uma pessoa ler, um filtro pode procurar termos da vaga. Pense num exemplo: escrever atendimento ao cliente não mostra como você trabalhou. Se for verdade, diga: respondi chamados pelo Zendesk e acompanhei cada caso até a solução. Agora veja o HR Karen Pass funcionando no Chrome, em uma vaga real. A extensão compara a vaga com seu currículo e aponta o que vale revisar antes de enviar. É para quem quer adaptar o currículo sem inventar experiência. São trinta dias por trinta e nove dólares em cripto ou quarenta e nove no cartão. Sem assinatura. Acesse H R Karen Pass ponto com.",
+  "scenes": [
+    {
+      "type": "text",
+      "text": "Manda currículo e nada?",
+      "subtext": "O filtro lê antes da entrevista",
+      "duration_s": 6,
+      "bg": "#21172b",
+      "fg": "#fff1dd"
+    },
+    {
+      "type": "image",
+      "path": "owned_media/assets/hr-karen-pass.webp",
+      "overlay": "Mostre o que você fez",
+      "overlay_size": 36,
+      "overlay_y": 0.69,
+      "duration_s": 5
+    },
+    {
+      "type": "text",
+      "text": "Atendimento ao cliente",
+      "subtext": "Antes | exemplo fictício",
+      "duration_s": 5,
+      "bg": "#39222d",
+      "fg": "#ffe0d1"
+    },
+    {
+      "type": "text",
+      "text": "Respondi chamados no Zendesk",
+      "subtext": "Depois | acompanhei cada caso até a solução",
+      "duration_s": 7,
+      "bg": "#162e29",
+      "fg": "#c8f2d8"
+    },
+    {
+      "type": "video",
+      "path": "owned_media/demo_popup_720x1280.mp4",
+      "source": "Screen recording of the shipped Chrome extension on a live Greenhouse job listing",
+      "license": "Owner's HR Karen Pass product footage",
+      "id": "demo_extension",
+      "demo_beat": true,
+      "trim_in": 0.4,
+      "trim_out": 15.0,
+      "duration_s": 14.6
+    },
+    {
+      "type": "text",
+      "text": "Acesso por 30 dias",
+      "subtext": "US$ 39 em cripto | US$ 49 no cartão",
+      "duration_s": 6,
+      "bg": "#21172b",
+      "fg": "#ffdc91"
+    },
+    {
+      "type": "image",
+      "path": "owned_media/assets/icon180.png",
+      "overlay_lines": [
+        "Sem assinatura",
+        "hrkarenpass.com"
+      ],
+      "overlay_size": 42,
+      "overlay_y": 0.72,
+      "duration_s": 5
+    }
+  ]
+}
