@@ -424,21 +424,41 @@ class BrowserOSStudioHelper(BrowserHelper):
             time.sleep(2.5)
         return True
 
+    _PUBLIC_RADIO = ('ytcp-uploads-dialog tp-yt-paper-radio-button[name="PUBLIC"], '
+                     'ytcp-uploads-dialog ytcp-radio-button[name="PUBLIC"], '
+                     'ytcp-uploads-dialog input[name="PUBLIC"]')
+
+    def _click_enabled_upload_step(self, selector):
+        return self._js("""(() => {
+            const el = document.querySelector(%s);
+            if (!el || el.disabled || el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') return false;
+            el.click();
+            return true;
+        })()""" % json.dumps('ytcp-uploads-dialog ' + selector))
+
     def click_publish(self):
-        # Studio spends time on "Checks"; advance only when Next is enabled and
-        # wait for the Visibility step's radio set instead of giving up early.
+        # The wizard exposes the private draft's link before Public is selected.
+        # Verify the radio and the actual Publish control before advancing.
+        radio = 'document.querySelector(' + json.dumps(self._PUBLIC_RADIO) + ')'
         deadline = time.monotonic() + 420
         while time.monotonic() < deadline:
-            names = self._js("""JSON.stringify([...document.querySelectorAll('input[type=radio],tp-yt-paper-radio-button,ytcp-radio-button')].map(e=>e.name||e.getAttribute('name')).filter(Boolean))""")
-            if names and 'PUBLIC' in (json.loads(names) or []):
+            if self._js('!!(' + radio + ')'):
                 break
-            self._deep_click('#next-button')
+            self._click_enabled_upload_step('#next-button')
             time.sleep(5)
-        if not (self._deep_click('input[name="PUBLIC"]') or self._deep_click('tp-yt-paper-radio-button[name="PUBLIC"]')):
-            raise RuntimeError('Studio public visibility radio missing')
-        time.sleep(1.5)
-        if not self._deep_click('#done-button'):
-            raise RuntimeError('Studio Publish button missing')
+        else:
+            raise RuntimeError('Studio Visibility step did not become available')
+        self._js(f'(() => {{const r={radio}; if (r) r.click();}})()')
+        if not self._js(f"(() => {{const r={radio}; return !!(r && (r.checked || r.getAttribute('aria-checked') === 'true'));}})()"):
+            raise RuntimeError('Studio did not confirm Public visibility')
+        until_enabled = time.monotonic() + 30
+        while time.monotonic() < until_enabled:
+            if self._js("/daily upload limit (has been )?reached/i.test(document.querySelector('ytcp-uploads-dialog')?.innerText || '')"):
+                raise RuntimeError('Studio daily upload limit reached; existing upload must be reconciled')
+            if self._click_enabled_upload_step('#done-button'):
+                return
+            time.sleep(1)
+        raise RuntimeError('Studio Publish stayed disabled; existing upload must be reconciled')
 
     def draft_url(self):
         """Read the exact video ID from the active wizard, never a list row."""
@@ -455,19 +475,21 @@ class BrowserOSStudioHelper(BrowserHelper):
         while time.monotonic() < end:
             try:
                 url = self._js(r"""(() => {
-                    for (const a of document.querySelectorAll('ytcp-uploads-dialog a[href], ytcp-video-share-dialog a[href]')) {
-                        if (a.hostname === 'youtu.be' && /^\/[A-Za-z0-9_-]{11}$/.test(a.pathname)) return a.href;
-                        if ((a.hostname === 'youtube.com' || a.hostname === 'www.youtube.com') &&
-                            (/^\/shorts\/[A-Za-z0-9_-]{11}$/.test(a.pathname) ||
-                             (a.pathname === '/watch' && /^[A-Za-z0-9_-]{11}$/.test(new URL(a.href).searchParams.get('v') || '')))) return a.href;
+                    for (const dialog of document.querySelectorAll('ytcp-uploads-dialog, ytcp-video-share-dialog')) {
+                        if (!/\bvideo published\b/i.test(dialog.innerText || '')) continue;
+                        for (const a of dialog.querySelectorAll('a[href]')) {
+                            if (a.hostname === 'youtu.be' && /^\/[A-Za-z0-9_-]{11}$/.test(a.pathname)) return a.href;
+                            if ((a.hostname === 'youtube.com' || a.hostname === 'www.youtube.com') &&
+                                (/^\/shorts\/[A-Za-z0-9_-]{11}$/.test(a.pathname) ||
+                                 (a.pathname === '/watch' && /^[A-Za-z0-9_-]{11}$/.test(new URL(a.href).searchParams.get('v') || '')))) return a.href;
+                        }
                     }
                     return '';
                 })()""")
                 if url:
                     return url.split('&')[0]
-                if self._js("document.body.innerText.includes('Video published') || document.body.innerText.includes('Checks complete')"):
-                    time.sleep(2)
-                    continue
+                if self._js("[...document.querySelectorAll('ytcp-uploads-dialog, ytcp-video-share-dialog, tp-yt-paper-dialog[opened]')].some(d=>/^video processing$/im.test(d.innerText || ''))"):
+                    return None
             except Exception:
                 pass
             time.sleep(3)
