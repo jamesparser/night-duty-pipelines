@@ -333,11 +333,16 @@ assert(map['Roost Canal'].BackgroundColor3 ~= map['Canal Crossing Road'].Backgro
 assert(map.AnchorPoint.Y == 1)
 assert(hud.Wallet.Text == '$50  |  3 drumsticks')
 local guide, ring = assert(hud.FirstDelivery),assert(map.DeliveryWaypoint)
+local beacon = assert(hud.FirstDeliveryBeacon)
+local anchor, landmark = assert(beacon.Adornee),assert(beacon.Landmark)
+assert(anchor.Parent==workspace and anchor.Anchored and anchor.Transparency==1)
+assert(not anchor.CanCollide and not anchor.CanTouch and not anchor.CanQuery and not anchor.CastShadow)
 assert(guide.Visible and ring.Visible and guide.Text=='First delivery: Sell at KFS\n0 studs away')
-assert(ring.Position==map['KFS Sell Bay'].Position)
+assert(ring.Position==map['KFS Sell Bay'].Position and not beacon.Enabled,'beacon crowds the KFS prompt')
 stats.Drumsticks.Value = 0
 run.RenderStepped:emit(.1)
 assert(guide.Text:find('Get a car',1,true) and ring.Position==map['Car Pickup'].Position)
+assert(beacon.Enabled and landmark.Text=='Get a car' and anchor.Position==pins['Car Pickup'].Value)
 local passengerSeat = new('Seat')
 passengerSeat.CFrame = root.CFrame
 passengerSeat:SetAttribute('CluckersSeat','Gunner')
@@ -345,9 +350,13 @@ local clientHumanoid = new('Humanoid',plr.Character)
 clientHumanoid.SeatPart = passengerSeat
 run.RenderStepped:emit(.1)
 assert(guide.Text:find('Find chickens',1,true) and ring.Position==map['Cluckers Farm'].Position)
+assert(not beacon.Enabled and ring.Visible,'distant farm needs the minimap, not a world label')
 clientHumanoid.SeatPart = nil
+root.CFrame = roblox.CFrame.new(54,3,-53)
 run.RenderStepped:emit(.1)
 assert(guide.Text:find('Find chickens',1,true),'waypoint reset while picking up on foot')
+assert(beacon.Enabled and landmark.Text=='Find chickens' and anchor.Position==pins['Cluckers Farm'].Value)
+root.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(0,3,48),roblox.Vector3.new(1,3,48))
 if source:find('player.CharacterAdded:Connect',1,true) then
     plr.CharacterAdded:emit(plr.Character)
     run.RenderStepped:emit(.1)
@@ -355,11 +364,16 @@ if source:find('player.CharacterAdded:Connect',1,true) then
     print('first-delivery guide returns to the car pickup on respawn')
 end
 stats.Drumsticks.Value = 1
+local atBay = root.CFrame
+root.CFrame = roblox.CFrame.new(18,3,48)
 run.RenderStepped:emit(.1)
 assert(guide.Visible and ring.Position==map['KFS Sell Bay'].Position)
+assert(beacon.Enabled and landmark.Text=='Sell at KFS' and anchor.Position==pins['KFS Sell Bay'].Value)
 plr:SetAttribute('Cluckers_FirstDelivery',true)
 run.RenderStepped:emit(.1)
-assert(not guide.Visible and not ring.Visible)
+assert(not guide.Visible and not ring.Visible and not beacon.Enabled)
+root.CFrame = atBay
+run.RenderStepped:emit(.1)
 assert(map.Heading.Visible and math.abs(map.Heading.Position.Y.Scale-.7) < .001)
 assert(math.abs(map.Heading.Rotation-90) < .01)
 plr.Character = nil

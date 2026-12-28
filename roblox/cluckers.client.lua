@@ -81,10 +81,27 @@ Instance.new('UICorner',ring).CornerRadius = UDim.new(0,5)
 local ringStroke = Instance.new('UIStroke',ring)
 ringStroke.Color, ringStroke.Thickness = Color3.fromRGB(255,211,100),2
 local deliveryTargets = {
-    car = {'Car Pickup','Get a car',21},
-    farm = {'Cluckers Farm','Find chickens',35},
-    sell = {'KFS Sell Bay','Sell at KFS',35},
+    car = {'Car Pickup','Get a car',21,14,80},
+    farm = {'Cluckers Farm','Find chickens',35,19,140},
+    sell = {'KFS Sell Bay','Sell at KFS',35,15,125},
 }
+-- One private, inert anchor. Players far away still have their minimap and
+-- close players see the normal interaction prompt, not competing markers.
+local beaconAnchor = Instance.new('Part')
+beaconAnchor.Name, beaconAnchor.Size = 'FirstDeliveryAnchor',Vector3.new(.2,.2,.2)
+beaconAnchor.Anchored, beaconAnchor.Transparency = true,1
+beaconAnchor.CanCollide, beaconAnchor.CanTouch, beaconAnchor.CanQuery = false,false,false
+beaconAnchor.CastShadow = false
+beaconAnchor.Parent = workspace
+local beacon = Instance.new('BillboardGui',gui)
+beacon.Name, beacon.Adornee = 'FirstDeliveryBeacon',beaconAnchor
+beacon.Size, beacon.StudsOffsetWorldSpace = UDim2.fromOffset(118,30),Vector3.new(0,6,0)
+beacon.AlwaysOnTop, beacon.Enabled = false,false
+local beaconText = label(beacon,'Landmark','',UDim2.fromScale(1,1),UDim2.fromScale(0,0),Vector2.zero,ink,cream,14)
+Instance.new('UICorner',beaconText)
+local beaconStroke = Instance.new('UIStroke',beaconText)
+beaconStroke.Color, beaconStroke.Thickness = ringStroke.Color,1.5
+local lastPin
 local rode = false
 player.CharacterAdded:Connect(function()
     rode = false
@@ -93,14 +110,24 @@ local function updateGuide(tracked, role, sticks)
     if role == 'Driver' or role == 'Gunner' then rode = true end
     local visible = tracked ~= nil and sticks ~= nil and not player:GetAttribute('Cluckers_FirstDelivery')
     local target = deliveryTargets[sticks and sticks.Value > 0 and 'sell' or rode and 'farm' or 'car']
-    local pin = visible and mapData:FindFirstChild(target[1])
+    local pinName, caption, ringWidth, near, far = table.unpack(target)
+    local pin = visible and mapData:FindFirstChild(pinName)
     guide.Visible, ring.Visible = not not pin,not not pin
-    if not pin then return end
+    if not pin then
+        beacon.Enabled = false
+        return
+    end
     local delta = pin.Value-tracked.Position
-    local distance = math.floor(Vector2.new(delta.X,delta.Z).Magnitude+.5)
-    local text = string.format('First delivery: %s\n%d studs away',target[2],distance)
+    local range = Vector2.new(delta.X,delta.Z).Magnitude
+    local distance = math.floor(range+.5)
+    local text = string.format('First delivery: %s\n%d studs away',caption,distance)
     if guide.Text ~= text then guide.Text = text end
-    ring.Size, ring.Position = UDim2.fromOffset(target[3],21),mapPosition(pin.Value)
+    ring.Size, ring.Position = UDim2.fromOffset(ringWidth,21),mapPosition(pin.Value)
+    if pin ~= lastPin then
+        beaconAnchor.CFrame = CFrame.new(pin.Value)
+        beaconText.Text, lastPin = caption,pin
+    end
+    beacon.Enabled = range >= near and range <= far
 end
 local function updateDashboard(role)
     local character = player.Character
