@@ -260,6 +260,30 @@ def cluckers_landmarks(parent):
     add_item(landmarks, "MeshPart", crest)
 
 
+def cluckers_vehicle_art(root):
+    asset = json.loads(Path(__file__).with_name("assets.json").read_text(encoding="utf-8"))["rallyShell"]
+    mesh_id, initial = asset["meshAssetId"], asset["initialSize"]
+    if not mesh_id.isascii() or not mesh_id.isdecimal():
+        raise ValueError("Rally Shell requires a valid Roblox mesh asset ID")
+    storage = add_item(root, "ServerStorage", lambda p: prop_str(p, "Name", "ServerStorage"))
+    art = add_item(storage, "Folder", lambda p: prop_str(p, "Name", "Cluckers Vehicle Art"))
+
+    def shell(p):
+        prop_str(p, "Name", "Rally body")
+        prop_cframe(p, "CFrame", 0, 0, 0)
+        prop_vector(p, "size", 4.66, 1.03, 7.50)
+        prop_vector(p, "InitialSize", *initial)
+        ET.SubElement(ET.SubElement(p, "Content", {"name": "MeshContent"}), "uri").text = "rbxassetid://" + mesh_id
+        prop_bool(p, "Anchored", True)
+        for property_name in ("CanCollide", "CanTouch", "CanQuery", "DoubleSided"):
+            prop_bool(p, property_name, False)
+        prop_token(p, "Material", "1088")  # Metal
+        prop_float(p, "Reflectance", .05)
+        prop_color(p, "Color3uint8", 1, 1, 1)
+
+    add_item(art, "MeshPart", shell)
+
+
 def build(name, out_path):
     root = ET.Element("roblox", {
         "xmlns:xmime": "http://www.w3.org/2005/05/xmlmime",
@@ -289,6 +313,7 @@ def build(name, out_path):
                    lambda p: prop_str(p, "Name", "ServerScriptService"))
     if name == "Grand Theft Cluckers":
         cluckers_landmarks(ws)
+        cluckers_vehicle_art(root)
         source = Path(__file__).with_name("cluckers.server.lua").read_text(encoding="utf-8")
         script(sss, "Cluckers", source)
     else:

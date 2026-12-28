@@ -5,5 +5,12 @@
     "initialSize": [2.4112594, 1.9186974, 0.894],
     "source": "tools/make_roost_crest.py",
     "rights": "Original artwork authored for Grand Theft Cluckers; no third-party assets."
+  },
+  "rallyShell": {
+    "modelAssetId": "115150848938157",
+    "meshAssetId": "115315488114774",
+    "initialSize": [4.6600003, 1.03, 7.5000005],
+    "source": "tools/make_rally_shell.py",
+    "rights": "Original artwork authored for Grand Theft Cluckers; no third-party assets."
   }
 }

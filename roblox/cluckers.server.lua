@@ -1,5 +1,6 @@
 local Players = game:GetService('Players')
 local RunService = game:GetService('RunService')
+local rallyShell = game:GetService('ServerStorage'):WaitForChild('Cluckers Vehicle Art'):WaitForChild('Rally body')
 local town = Instance.new('Folder', workspace)
 town.Name = 'Cluckers Town'
 local function part(parent, name, size, cf, color, shape, className)
@@ -790,8 +791,8 @@ prompt(pad,'Get car',function(player)
     local body = part(model,'Chassis',Vector3.new(5,1.4,8),cf,paints[1][2])
     body.Transparency = 1 -- sole gameplay collision/query envelope
     model.PrimaryPart = body
-    local function trim(name,size,localCF,color,material,shape,className)
-        local p = part(model,name,size,cf*localCF,color,shape,className)
+    local function trim(name,size,localCF,color,material,shape)
+        local p = part(model,name,size,cf*localCF,color,shape)
         p.Material = material
         p.CanCollide, p.CanTouch, p.CanQuery = false,false,false
         return p
@@ -801,9 +802,11 @@ prompt(pad,'Get car',function(player)
     end
     local metal, glass, rubber = Enum.Material.Metal, Enum.Material.Glass, Enum.Material.Rubber
     local cylinder = Enum.PartType.Cylinder
-    table.insert(paintPanels,solid('Rally body',Vector3.new(4.65,.98,5.25),0,-.07,0,paint,metal))
+    local shell = rallyShell:Clone()
+    shell.CFrame, shell.Color = cf*CFrame.new(0,-.035,-.01),Color3.fromRGB(table.unpack(paint))
+    shell.Parent = model
+    table.insert(paintPanels,shell)
     for _, signZ in {-1,1} do
-        table.insert(paintPanels,trim('Tapered end',Vector3.new(4.46,.82,1.42),CFrame.new(0,-.12,signZ*3.27)*CFrame.Angles(0,signZ==-1 and 0 or math.pi,0),paint,metal,nil,'WedgePart'))
         solid('Bumper',Vector3.new(4.4,.38,.21),0,-.39,signZ*3.83,dark,rubber)
     end
     table.insert(paintPanels,solid('Painted roof',Vector3.new(3.73,.22,2.15),0,1.5,.27,paint,metal))

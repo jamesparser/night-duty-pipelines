@@ -101,7 +101,21 @@ function workspace:Raycast()
     if rayHit then return {Instance=rayHit,Position=rayHit.Position} end
 end
 local function noop() end
-local services = {Players=players,RunService=run,ReplicatedStorage=replicated,Lighting=new('Lighting'),
+local importedRally = assert(model:GetService('ServerStorage'):FindFirstChild('Cluckers Vehicle Art'))
+local packagedShell = assert(importedRally:FindFirstChild('Rally body'))
+assert(packagedShell:IsA('MeshPart') and tostring(packagedShell.MeshContent):find('rbxassetid://115315488114774',1,true))
+assert(packagedShell.Anchored and not packagedShell.CanCollide and not packagedShell.CanTouch and not packagedShell.CanQuery)
+assert(packagedShell.Material==roblox.Enum.Material.Metal)
+local storage = new('ServerStorage')
+local mockShell = named('MeshPart',named('Folder',storage,importedRally.Name),packagedShell.Name)
+local shellProperties = {'Name','Size','Anchored','CanCollide','CanTouch','CanQuery','Material','MeshContent'}
+for _, prop in shellProperties do mockShell[prop] = packagedShell[prop] end
+function mockShell:Clone()
+    local shell = new('MeshPart')
+    for _, prop in shellProperties do shell[prop] = self[prop] end
+    return shell
+end
+local services = {Players=players,RunService=run,ReplicatedStorage=replicated,ServerStorage=storage,Lighting=new('Lighting'),
     ContextActionService={BindAction=noop,SetTitle=noop,SetPosition=noop,UnbindAction=noop},UserInputService=input,Debris=debris}
 local delayed = {}
 local env = {Instance={new=new},game={GetService=function(_,n) return assert(services[n],n) end},workspace=workspace,
@@ -522,6 +536,18 @@ for _, child in car:GetChildren() do
     end
 end
 assert(trimCounts['Wheel rim']==4 and trimCounts['Headlamp']==2 and trimCounts['Sloped glazing']==2)
+local shell, otherShell = assert(car['Rally body']),assert(otherCar['Rally body'])
+assert(trimCounts['Rally body']==1 and not car['Tapered end'] and shell~=otherShell and shell~=mockShell)
+assert(shell:IsA('MeshPart') and shell.MeshContent==mockShell.MeshContent and shell.Anchored)
+local shellOffset = roblox.Vector3.new(0,-.035,-.01)
+local function checkShellPose()
+    local pose = car.Chassis.CFrame:ToObjectSpace(shell.CFrame)
+    assert((pose.Position-shellOffset).Magnitude<.001 and pose.LookVector.Z<-.999)
+    for _, axis in {'X','Y','Z'} do
+        assert(math.abs(pose.Position[axis])+shell.Size[axis]/2 < car.Chassis.Size[axis]/2, 'visual shell exceeds collision envelope at '..axis)
+    end
+end
+checkShellPose()
 local glass, neon = roblox.Enum.Material.Glass,roblox.Enum.Material.Neon
 local function expectLamps(active,braking,reversing)
     local heads,tails,reverse = 0,0,0
@@ -574,6 +600,8 @@ assert((car:GetPivot().Position-start).Magnitude<.001)
 drive:emit(driver,1,0)
 for _ = 1,3 do run.Heartbeat:emit(.1) end
 assert(car:GetPivot().Position.Z<start.Z)
+checkShellPose()
+print('rally shell passed: packaged mesh, separate per car, follows chassis and stays inside collision envelope')
 closest = otherCar.Chassis
 run.Heartbeat:emit(.1)
 closest = nil

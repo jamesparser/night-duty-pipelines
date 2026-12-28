@@ -18,6 +18,11 @@ local spawn = assert(authoredWs:FindFirstChildOfClass('SpawnLocation'))
 spawn:Clone().Parent = ws
 local landmarks = assert(authoredWs:FindFirstChild('Cluckers Imported Landmarks'))
 landmarks:Clone().Parent = ws
+local vehicleArt = assert(authored:GetService('ServerStorage'):FindFirstChild('Cluckers Vehicle Art'))
+local storage = base:GetService('ServerStorage')
+local oldArt = storage:FindFirstChild(vehicleArt.Name)
+if oldArt then oldArt:Destroy() end
+vehicleArt:Clone().Parent = storage
 local function install(target, script)
     local prior = target:FindFirstChild(script.Name)
     if prior then prior:Destroy() end
@@ -43,6 +48,9 @@ local function validate(binary)
     local imported = assert(model.Workspace:FindFirstChild(landmarks.Name),'missing imported landmarks')
     local crest = assert(imported:FindFirstChildOfClass('MeshPart'),'missing Roost Crest mesh')
     assert(crest.MeshContent == landmarks:FindFirstChildOfClass('MeshPart').MeshContent,'mesh URI changed in binary')
+    local shell = assert(model:GetService('ServerStorage'):FindFirstChild(vehicleArt.Name):FindFirstChildOfClass('MeshPart'),'missing rally shell')
+    assert(shell.MeshContent == vehicleArt:FindFirstChildOfClass('MeshPart').MeshContent,'rally mesh URI changed in binary')
+    assert(shell.Anchored and not shell.CanCollide and not shell.CanTouch and not shell.CanQuery,'rally mesh must be visual only')
     assert(model.ServerScriptService.Cluckers.Source == server.Source,'server script mismatch')
     assert(model.StarterPlayer.StarterPlayerScripts.CluckersDrive.Source == client.Source,'client script mismatch')
     print(string.format('verified %d services, Terrain, spawn and both Luau sources (%d bytes)',count,#binary))
