@@ -86,6 +86,9 @@ local deliveryTargets = {
     sell = {'KFS Sell Bay','Sell at KFS',35},
 }
 local rode = false
+player.CharacterAdded:Connect(function()
+    rode = false
+end)
 local function updateGuide(tracked, role, sticks)
     if role == 'Driver' or role == 'Gunner' then rode = true end
     local visible = tracked ~= nil and sticks ~= nil and not player:GetAttribute('Cluckers_FirstDelivery')

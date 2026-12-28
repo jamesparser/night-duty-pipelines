@@ -5,6 +5,10 @@ local roblox = require('@lune/roblox')
 local luau = require('@lune/luau')
 local args = require('@lune/process').args
 local model = roblox.deserializePlace(fs.readFile(assert(args[1], 'provide packaged place')))
+assert(#model:GetChildren()>=40 and model.Workspace:FindFirstChildOfClass('Terrain'))
+assert(model.Workspace:FindFirstChildOfClass('SpawnLocation'))
+assert(#luau.compile(model.ServerScriptService.Cluckers.Source)>0)
+assert(#luau.compile(model.StarterPlayer.StarterPlayerScripts.CluckersDrive.Source)>0)
 local function signal()
     local callbacks = {}
     return {Connect = function(_,fn) table.insert(callbacks,fn) end,
@@ -16,7 +20,8 @@ function mt.__index(self,key)
     if key == 'CFrame' and self.ClassName == 'Attachment' then
         return roblox.CFrame.new(rawget(self,'Position') or roblox.Vector3.zero)
     end
-    if key == 'Triggered' or key == 'ChildAdded' or key == 'OnServerEvent' then
+    if key == 'Triggered' or key == 'ChildAdded' or key == 'OnServerEvent'
+        or (key == 'CharacterAdded' and self.ClassName == 'Player') then
         local s = signal()
         rawset(self,key,s)
         return s
@@ -343,6 +348,12 @@ assert(guide.Text:find('Find chickens',1,true) and ring.Position==map['Cluckers 
 clientHumanoid.SeatPart = nil
 run.RenderStepped:emit(.1)
 assert(guide.Text:find('Find chickens',1,true),'waypoint reset while picking up on foot')
+if source:find('player.CharacterAdded:Connect',1,true) then
+    plr.CharacterAdded:emit(plr.Character)
+    run.RenderStepped:emit(.1)
+    assert(guide.Text:find('Get a car',1,true) and ring.Position==map['Car Pickup'].Position)
+    print('first-delivery guide returns to the car pickup on respawn')
+end
 stats.Drumsticks.Value = 1
 run.RenderStepped:emit(.1)
 assert(guide.Visible and ring.Position==map['KFS Sell Bay'].Position)
@@ -356,7 +367,7 @@ run.RenderStepped:emit(.1)
 assert(not map.Heading.Visible)
 input.TouchEnabled = true
 local mobileGui = new('PlayerGui')
-players.LocalPlayer = setmetatable({_children={mobileGui,scripts},_attrs={}},mt)
+players.LocalPlayer = setmetatable({_children={mobileGui,scripts},_attrs={},ClassName='Player'},mt)
 eval(source,'client touch')
 assert(mobileGui.CluckersHud.TownMap.AnchorPoint.Y == 0)
 print('map smoke passed: six roads, visible canal under crossing, nine landmarks, wallet, heading, respawn, and touch placement')
