@@ -10,7 +10,9 @@ Usage:
     python build_place.py --name X --game grow --out out/grow.rbxlx
 """
 import argparse
+import json
 import os
+from pathlib import Path
 import xml.etree.ElementTree as ET
 from xml.dom import minidom
 
@@ -232,6 +234,32 @@ end)
 """
 
 
+def cluckers_landmarks(parent):
+    asset = json.loads(Path(__file__).with_name("assets.json").read_text(encoding="utf-8"))["roostCrest"]
+    mesh_id, initial = asset["meshAssetId"], asset["initialSize"]
+    if not mesh_id.isascii() or not mesh_id.isdecimal():
+        raise ValueError("Roost Crest requires a valid Roblox mesh asset ID")
+    landmarks = add_item(parent, "Folder", lambda p: prop_str(p, "Name", "Cluckers Imported Landmarks"))
+
+    def crest(p):
+        prop_str(p, "Name", "Roost Crest")
+        # Keep the mesh foot on the 2.60-stud fountain cap. Center and/or pose
+        # independently of the scripted water jets and physical stone basin.
+        scale = 1.32
+        prop_cframe(p, "CFrame", -62, 2.60 + initial[1] * scale / 2, -103)
+        prop_vector(p, "size", *(axis * scale for axis in initial))
+        prop_vector(p, "InitialSize", *initial)
+        ET.SubElement(ET.SubElement(p, "Content", {"name": "MeshContent"}), "uri").text = "rbxassetid://" + mesh_id
+        prop_bool(p, "Anchored", True)
+        for property_name in ("CanCollide", "CanTouch", "CanQuery"):
+            prop_bool(p, property_name, False)
+        prop_token(p, "Material", "1088")  # Metal
+        prop_color(p, "Color3uint8", 174 / 255, 122 / 255, 64 / 255)
+        prop_float(p, "Reflectance", .09)
+
+    add_item(landmarks, "MeshPart", crest)
+
+
 def build(name, out_path):
     root = ET.Element("roblox", {
         "xmlns:xmime": "http://www.w3.org/2005/05/xmlmime",
@@ -260,7 +288,7 @@ def build(name, out_path):
     sss = add_item(root, "ServerScriptService",
                    lambda p: prop_str(p, "Name", "ServerScriptService"))
     if name == "Grand Theft Cluckers":
-        from pathlib import Path
+        cluckers_landmarks(ws)
         source = Path(__file__).with_name("cluckers.server.lua").read_text(encoding="utf-8")
         script(sss, "Cluckers", source)
     else:

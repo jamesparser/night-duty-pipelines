@@ -10,12 +10,14 @@ local authored = roblox.deserializePlace(fs.readFile(xmlPath))
 local ws = assert(base:FindFirstChildOfClass('Workspace'))
 local authoredWs = assert(authored:FindFirstChildOfClass('Workspace'))
 assert(ws:FindFirstChildOfClass('Terrain'),'baseplate lacks Terrain')
-for _, name in {'Baseplate','ArenaWallN','ArenaWallS','SpawnLocation'} do
+for _, name in {'Baseplate','ArenaWallN','ArenaWallS','SpawnLocation','Cluckers Imported Landmarks'} do
     local old = ws:FindFirstChild(name)
     if old then old:Destroy() end
 end
 local spawn = assert(authoredWs:FindFirstChildOfClass('SpawnLocation'))
 spawn:Clone().Parent = ws
+local landmarks = assert(authoredWs:FindFirstChild('Cluckers Imported Landmarks'))
+landmarks:Clone().Parent = ws
 local function install(target, script)
     local prior = target:FindFirstChild(script.Name)
     if prior then prior:Destroy() end
@@ -38,6 +40,9 @@ local function validate(binary)
     assert(count >= 40,'incomplete service tree')
     assert(model.Workspace:FindFirstChildOfClass('Terrain'),'missing terrain')
     assert(model.Workspace:FindFirstChildOfClass('SpawnLocation'),'missing spawn')
+    local imported = assert(model.Workspace:FindFirstChild(landmarks.Name),'missing imported landmarks')
+    local crest = assert(imported:FindFirstChildOfClass('MeshPart'),'missing Roost Crest mesh')
+    assert(crest.MeshContent == landmarks:FindFirstChildOfClass('MeshPart').MeshContent,'mesh URI changed in binary')
     assert(model.ServerScriptService.Cluckers.Source == server.Source,'server script mismatch')
     assert(model.StarterPlayer.StarterPlayerScripts.CluckersDrive.Source == client.Source,'client script mismatch')
     print(string.format('verified %d services, Terrain, spawn and both Luau sources (%d bytes)',count,#binary))

@@ -292,7 +292,17 @@ for _, jet in crown:GetChildren() do
     end
 end
 assert(jets==4,'missing fountain jets')
-print('Roost Square passed: tower facades, lights, map marker, fountain jets and clear approach and side paths')
+local imported = assert(model.Workspace:FindFirstChild('Cluckers Imported Landmarks'))
+local crest = assert(imported:FindFirstChild('Roost Crest'))
+assert(#imported:GetChildren()==1 and crest:IsA('MeshPart'))
+assert(tostring(crest.MeshContent):find('rbxassetid://83027176183687',1,true),'wrong mesh content')
+assert(crest.Anchored and not crest.CanCollide and not crest.CanQuery and not crest.CanTouch)
+assert(crest.Material==roblox.Enum.Material.Metal and crest.Color.R>crest.Color.G and crest.Color.G>crest.Color.B)
+local footHeight = crest.CFrame.Y-crest.Size.Y/2
+assert(math.abs(footHeight - (crown.Position.Y+crown.Size.X/2))<.001,'sculpture does not rest on its crown')
+assert(math.abs(crest.CFrame.X-basin.Position.X)+crest.Size.X/2<radius)
+assert(math.abs(crest.CFrame.Z-basin.Position.Z)+crest.Size.Z/2<radius)
+print('Roost Square passed: tower facades, lights, fountain jets, imported bronze crest and clear pedestrian paths')
 for _, name in {'West Bypass','East Bypass'} do
     local side = assert(town[name])
     assert(side.Material == roblox.Enum.Material.Asphalt and side.CanCollide == false and side.CanQuery == false)

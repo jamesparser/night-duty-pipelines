@@ -1,0 +1,9 @@
+{
+  "roostCrest": {
+    "modelAssetId": "75504427714025",
+    "meshAssetId": "83027176183687",
+    "initialSize": [2.4112594, 1.9186974, 0.894],
+    "source": "tools/make_roost_crest.py",
+    "rights": "Original artwork authored for Grand Theft Cluckers; no third-party assets."
+  }
+}
