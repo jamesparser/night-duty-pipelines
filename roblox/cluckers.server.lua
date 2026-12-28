@@ -596,6 +596,66 @@ for i, style in paints do
     swatch.ProximityPrompt.RequiresLineOfSight = false
 end
 
+-- Roadside savings bank. The open lane fits the rally car and only the
+-- building shell participates in physics. Saved cash lasts for this session.
+do
+    local bank = Instance.new('Folder',town)
+    bank.Name = 'Roost Savings'
+    local charcoal, brass, limestone = {44,57,60},{171,132,70},{206,193,163}
+    local darkGlass = {55,91,97}
+    local shell = part(bank,'Bank Shell',Vector3.new(16,8.5,20),CFrame.new(-35.5,4.25,16),limestone)
+    shell.Material = Enum.Material.Limestone
+    table.insert(blockers,shell)
+    local lane = marked(detail(bank,'Savings Drive-through',Vector3.new(10,.09,30),-21.6,.145,16,charcoal,asphalt),'Bank')
+    for _, z in {4.1,27.9} do
+        detail(bank,'Driveway Apron',Vector3.new(9,.09,7.5),-18.5,.14,z,charcoal,asphalt)
+    end
+    for _, x in {-25.8,-17.4} do
+        detail(bank,'Lane Stripe',Vector3.new(.16,.025,19),x,.205,16,cream,concrete)
+    end
+    detail(bank,'Copper Roof Cap',Vector3.new(16.6,.42,20.6),-35.5,8.67,16,brass,metal)
+    detail(bank,'Glass Transom',Vector3.new(.19,1.36,17.8),-27.43,6.88,16,darkGlass,Enum.Material.Glass)
+    for z=8,24,4 do
+        detail(bank,'Brass Mullion',Vector3.new(.16,1.43,.115),-27.30,6.88,z,brass,metal)
+    end
+    detail(bank,'Teller Canopy',Vector3.new(5.15,.32,20.4),-25.02,5.95,16,charcoal,metal)
+    local fascia = detail(bank,'Bank Sign',Vector3.new(.18,.92,16),-22.39,6.25,16,charcoal,metal)
+    local gui = Instance.new('SurfaceGui',fascia)
+    gui.Face,gui.CanvasSize = Enum.NormalId.Right,Vector2.new(540,52)
+    local name = Instance.new('TextLabel',gui)
+    name.Size,name.BackgroundTransparency = UDim2.fromScale(1,1),1
+    name.Text,name.Font,name.TextScaled = 'ROOST SAVINGS  |  DRIVE-THROUGH',Enum.Font.GothamBold,true
+    name.TextColor3 = Color3.fromRGB(table.unpack(cream))
+    local transactionLimit, promptRadius = 25,6.5
+    for index, depositing in {true,false} do
+        local z = index==1 and 11 or 21
+        detail(bank,'Teller Window',Vector3.new(.21,2.16,3.5),-27.38,3.63,z,darkGlass,Enum.Material.Glass)
+        detail(bank,'Brass Sill',Vector3.new(.58,.16,3.8),-27.31,2.52,z,brass,metal)
+        local light = detail(bank,'Teller Lamp',Vector3.new(1.25,.1,.65),-24.85,5.73,z,cream,Enum.Material.Neon)
+        local glow = Instance.new('PointLight',light)
+        glow.Color,glow.Range,glow.Brightness = Color3.fromRGB(255,227,177),9,.42
+        local kiosk = detail(bank,depositing and 'Deposit Teller' or 'Withdrawal Teller',
+            Vector3.new(.62,.85,1.25),lane.Position.X-4.55,2.4,z,brass,metal)
+        prompt(kiosk,depositing and 'Save up to $25' or 'Withdraw up to $25',function(player)
+            local character = player.Character
+            local root = character and character:FindFirstChild('HumanoidRootPart')
+            local hum = character and character:FindFirstChildOfClass('Humanoid')
+            if not root or not hum or hum.Health <= 0 or (root.Position-kiosk.Position).Magnitude > promptRadius then return end
+            local stats = player:FindFirstChild('leaderstats')
+            local cash = stats and stats:FindFirstChild('Cash')
+            if not cash or not upgrades[player] then return end
+            local saved = player:GetAttribute('Cluckers_Savings') or 0
+            local amount = math.min(transactionLimit,depositing and cash.Value or saved)
+            if amount <= 0 then return end
+            local transfer = depositing and amount or -amount
+            cash.Value -= transfer
+            player:SetAttribute('Cluckers_Savings',saved+transfer)
+        end)
+        kiosk.ProximityPrompt.MaxActivationDistance = promptRadius
+        kiosk.ProximityPrompt.RequiresLineOfSight = false
+    end
+end
+
 -- Walk-in cottages: leave a real doorway and give the cash purchases an interior.
 local houseColors = {{181,127,102},{211,177,123},{145,167,148},{150,162,183}}
 for i, spot in {{-48,-48},{-48,48},{48,-48},{48,48}} do

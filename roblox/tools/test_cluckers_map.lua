@@ -129,7 +129,7 @@ for _, pin in pins:GetChildren() do
         assert(scene.Position == pin.Value and scene.Size == pin:GetAttribute('Footprint'))
     end
 end
-assert(#pins:GetChildren()==16 and counts.Road==6 and counts.Water==1 and counts.Home==4 and counts.KFS==1 and counts.Garage==1 and counts.Car==1 and counts.Farm==1 and counts.Plaza==1)
+assert(#pins:GetChildren()==17 and counts.Road==6 and counts.Water==1 and counts.Home==4 and counts.KFS==1 and counts.Garage==1 and counts.Car==1 and counts.Farm==1 and counts.Plaza==1 and counts.Bank==1)
 assert(pins['KFS Sell Bay'].Value.Z == 48)
 local town = assert(workspace['Cluckers Town'])
 local sky = assert(services.Lighting['Roost Late Afternoon'])
@@ -358,10 +358,15 @@ local hud = assert(gui.CluckersHud)
 local map = assert(hud.TownMap)
 for _, pin in pins:GetChildren() do assert(map[pin.Name],pin.Name) end
 assert(map['Roost Square'].Text=='PLZ' and map['Roost Square'].ZIndex==3)
+assert(map['Savings Drive-through'].Text=='$' and map['Savings Drive-through'].ZIndex==3)
 assert(map['Roost Canal'].ZIndex < map['Canal Crossing Road'].ZIndex)
 assert(map['Roost Canal'].BackgroundColor3 ~= map['Canal Crossing Road'].BackgroundColor3)
 assert(map.AnchorPoint.Y == 1)
 assert(hud.Wallet.Text == '$50  |  3 drumsticks')
+plr:SetAttribute('Cluckers_Savings',25)
+run.RenderStepped:emit(.1)
+assert(hud.Wallet.Text == '$50  |  3 drumsticks\nSaved: $25')
+plr:SetAttribute('Cluckers_Savings',0)
 local guide, ring = assert(hud.FirstDelivery),assert(map.DeliveryWaypoint)
 local beacon = assert(hud.FirstDeliveryBeacon)
 local anchor, landmark = assert(beacon.Adornee),assert(beacon.Landmark)
@@ -414,7 +419,7 @@ local mobileGui = new('PlayerGui')
 players.LocalPlayer = setmetatable({_children={mobileGui,scripts},_attrs={},ClassName='Player'},mt)
 eval(source,'client touch')
 assert(mobileGui.CluckersHud.TownMap.AnchorPoint.Y == 0)
-print('map smoke passed: six roads, visible canal under crossing, nine landmarks, wallet, heading, respawn, and touch placement')
+print('map smoke passed: six roads, visible canal under crossing, ten landmarks, wallet, heading, respawn, and touch placement')
 
 local town = assert(workspace['Cluckers Town'])
 local pad = assert(town['Car Pickup'])
@@ -432,6 +437,57 @@ end
 local driver,driverRoot,driverHum = addDriver('Driver')
 local passenger,passengerRoot,passengerHum = addDriver('Passenger')
 local rival,_,rivalHum = addDriver('Rival')
+do
+    local bank = assert(town['Roost Savings'])
+    local lane, shell = bank['Savings Drive-through'],bank['Bank Shell']
+    local deposit,withdraw = bank['Deposit Teller'],bank['Withdrawal Teller']
+    local road = town['Main Street']
+    local roadEdge = road.Position.X-road.Size.X/2
+    assert(pins[lane.Name].Value==lane.Position and lane.Size.X>=9)
+    assert(shell.CanCollide~=false and shell.CanQuery~=false)
+    assert(shell.Position.X+shell.Size.X/2 < lane.Position.X-lane.Size.X/2)
+    assert(roadEdge > lane.Position.X+lane.Size.X/2)
+    local aprons,lamps = 0,0
+    for _, p in bank:GetChildren() do
+        if p~=shell then assert(not p.CanCollide and not p.CanQuery and not p.CanTouch,p.Name) end
+        if p.Name=='Driveway Apron' then
+            aprons += 1
+            assert(p.Position.X-p.Size.X/2 < lane.Position.X and p.Position.X+p.Size.X/2 > roadEdge)
+        elseif p.Name=='Teller Lamp' then
+            lamps += 1
+            assert(p.PointLight.Brightness>0)
+        end
+    end
+    assert(aprons==2 and lamps==2 and bank['Bank Sign'].SurfaceGui.Face==roblox.Enum.NormalId.Right)
+    assert(deposit.ProximityPrompt.MaxActivationDistance==6.5 and withdraw.ProximityPrompt.MaxActivationDistance==6.5)
+    local wallet = driver.leaderstats.Cash
+    deposit.ProximityPrompt.Triggered:emit(driver)
+    assert(wallet.Value==100 and driver:GetAttribute('Cluckers_Savings')==nil,'distant teller transferred cash')
+    driverRoot.CFrame = roblox.CFrame.new(lane.Position.X,2.8,deposit.Position.Z)
+    driverHum.Health = 0
+    deposit.ProximityPrompt.Triggered:emit(driver)
+    assert(wallet.Value==100,'dead player used teller')
+    driverHum.Health = 100
+    for _=1,5 do deposit.ProximityPrompt.Triggered:emit(driver) end
+    assert(wallet.Value==0 and driver:GetAttribute('Cluckers_Savings')==100)
+    assert(passenger.leaderstats.Cash.Value==100 and not passenger:GetAttribute('Cluckers_Savings'))
+    driverRoot.CFrame = roblox.CFrame.new(lane.Position.X,2.8,withdraw.Position.Z)
+    passengerRoot.CFrame = driverRoot.CFrame
+    withdraw.ProximityPrompt.Triggered:emit(passenger)
+    assert(passenger.leaderstats.Cash.Value==100,'withdrawal used another wallet')
+    for _=1,5 do withdraw.ProximityPrompt.Triggered:emit(driver) end
+    assert(wallet.Value==100 and driver:GetAttribute('Cluckers_Savings')==0)
+    driverRoot.CFrame = roblox.CFrame.new(lane.Position.X,2.8,deposit.Position.Z)
+    wallet.Value = 12
+    deposit.ProximityPrompt.Triggered:emit(driver)
+    assert(wallet.Value==0 and driver:GetAttribute('Cluckers_Savings')==12)
+    driverRoot.CFrame = roblox.CFrame.new(lane.Position.X,2.8,withdraw.Position.Z)
+    withdraw.ProximityPrompt.Triggered:emit(driver)
+    assert(wallet.Value==12 and driver:GetAttribute('Cluckers_Savings')==0)
+    wallet.Value = 100
+    driverRoot.CFrame,passengerRoot.CFrame = pad.CFrame,pad.CFrame
+    print('bank passed: clear two-ended drive-through, HUD pin, capped session transfers, exact range and player isolation')
+end
 local bay = town['KFS Sell Bay']
 passenger.leaderstats.Drumsticks.Value = 2
 bay.ProximityPrompt.Triggered:emit(passenger)

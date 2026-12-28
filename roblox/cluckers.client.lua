@@ -44,8 +44,8 @@ arrow.ZIndex, arrow.TextStrokeTransparency, arrow.Visible = 5,0,false
 local function mapPosition(pos)
     return UDim2.fromScale(math.clamp(.5+pos.X/240,.045,.955),math.clamp(.5+pos.Z/240,.045,.955))
 end
-local colors = {KFS=Color3.fromRGB(159,55,43), Garage=Color3.fromRGB(49,92,136), Home=Color3.fromRGB(121,77,140), Car=Color3.fromRGB(31,110,101), Farm=Color3.fromRGB(104,89,47), Plaza=Color3.fromRGB(63,93,112)}
-local pinText = {KFS='KFS', Garage='G', Home='H', Car='C', Farm='FARM', Plaza='PLZ'}
+local colors = {KFS=Color3.fromRGB(159,55,43), Garage=Color3.fromRGB(49,92,136), Home=Color3.fromRGB(121,77,140), Car=Color3.fromRGB(31,110,101), Farm=Color3.fromRGB(104,89,47), Plaza=Color3.fromRGB(63,93,112), Bank=Color3.fromRGB(119,92,50)}
+local pinText = {KFS='KFS', Garage='G', Home='H', Car='C', Farm='FARM', Plaza='PLZ', Bank='$'}
 local drawn = {}
 local function drawPin(pin)
     if not pin:IsA('Vector3Value') or drawn[pin] then return end
@@ -146,6 +146,8 @@ local function updateDashboard(role)
     updateGuide(tracked,role,sticks)
     if cash and sticks then
         local text = string.format('$%d  |  %d drumsticks',cash.Value,sticks.Value)
+        local saved = player:GetAttribute('Cluckers_Savings') or 0
+        if saved > 0 then text ..= string.format('\nSaved: $%d',saved) end
         if wallet.Text ~= text then wallet.Text = text end
     end
 end
