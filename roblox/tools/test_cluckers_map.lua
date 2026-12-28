@@ -75,9 +75,12 @@ players.PlayerAdded, players.PlayerRemoving = signal(),signal()
 function players:GetPlayers() return {} end
 run.Heartbeat, run.RenderStepped = signal(),signal()
 local spawn = new('SpawnLocation',workspace)
-local terrain, fills = new('Terrain',workspace),{}
+local terrain, fills, hills = new('Terrain',workspace),{},{}
 function terrain:FillBlock(cf,size,material)
     table.insert(fills,{cf.Position,size,material})
+end
+function terrain:FillBall(center,radius,material)
+    table.insert(hills,{center,radius,material})
 end
 local replicated = new('ReplicatedStorage')
 local input = {TouchEnabled=false}
@@ -124,6 +127,21 @@ end
 assert(#pins:GetChildren()==16 and counts.Road==6 and counts.Water==1 and counts.Home==4 and counts.KFS==1 and counts.Garage==1 and counts.Car==1 and counts.Farm==1 and counts.Plaza==1)
 assert(pins['KFS Sell Bay'].Value.Z == 48)
 local town = assert(workspace['Cluckers Town'])
+local sky = assert(services.Lighting['Roost Late Afternoon'])
+assert(sky.ClassName=='Atmosphere' and sky.Density>0 and sky.Density<.3 and sky.Haze>0)
+local sideHills = {east=0, west=0, north=0, south=0}
+assert(#hills==16)
+for _, hill in hills do
+    local center,radius,material = table.unpack(hill)
+    assert(center.Y<0 and center.Y+radius>0 and material==roblox.Enum.Material.Grass)
+    -- Includes clearance for Roblox's four-stud terrain voxels.
+    local side = center.X-radius>=124 and 'east' or center.X+radius<=-124 and 'west'
+        or center.Z-radius>=124 and 'south' or center.Z+radius<=-124 and 'north'
+    assert(side,'hill can clip the playable meadow')
+    sideHills[side] += 1
+end
+for _, count in sideHills do assert(count==4,'missing horizon on a side of town') end
+print('horizon passed: atmosphere, sixteen rounded grass hills, and terrain clearance on all four sides')
 local sellBay, delivery = assert(town['KFS Sell Bay']),assert(town['KFS Delivery Lane'])
 assert(not sellBay.CanCollide and not sellBay.CanTouch and not sellBay.CanQuery)
 assert(sellBay.Material==roblox.Enum.Material.Asphalt and sellBay.Position==pins['KFS Sell Bay'].Value)

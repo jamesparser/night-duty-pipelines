@@ -28,6 +28,23 @@ local lighting = game:GetService('Lighting')
 lighting.ClockTime, lighting.GlobalShadows = 16.4, true
 local bloom = Instance.new('BloomEffect', lighting)
 bloom.Intensity, bloom.Threshold = .2, 1.4
+local atmosphere = Instance.new('Atmosphere', lighting)
+atmosphere.Name = 'Roost Late Afternoon'
+atmosphere.Color = Color3.fromRGB(219,229,242)
+atmosphere.Decay = Color3.fromRGB(183,172,151)
+atmosphere.Density, atmosphere.Haze, atmosphere.Glare = .23,.8,.06
+
+-- Rounded terrain silhouettes beyond the flat playable grid. Keep one full
+-- terrain voxel between any hill and the edge of the meadow at |x/z| = 120.
+local terrain = assert(workspace:FindFirstChildOfClass('Terrain'))
+for _, hill in {
+    {-174,-14,-96,42}, {-161,-15,-36,33}, {-179,-18,25,47}, {-160,-18,90,31},
+    {172,-16,-104,39}, {165,-16,-41,35}, {184,-17,24,48}, {162,-14,92,32},
+    {-95,-17,-175,41}, {-26,-15,-159,31}, {36,-17,-184,49}, {104,-15,-164,36},
+    {-98,-14,169,37}, {-38,-17,179,46}, {27,-18,167,38}, {96,-15,162,34},
+} do
+    terrain:FillBall(Vector3.new(hill[1],hill[2],hill[3]),hill[4],Enum.Material.Grass)
+end
 -- Leave a real opening in the meadow for the canal's terrain water.
 for _, area in {{-28,0,184,240},{102,0,36,240},{74,-92,20,56},{74,92,20,56}} do
     part(town,'Meadow',Vector3.new(area[3],2,area[4]),CFrame.new(area[1],-1,area[2]),{84,126,77}).Material = Enum.Material.Grass
