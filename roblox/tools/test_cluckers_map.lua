@@ -636,9 +636,53 @@ for _, child in car:GetChildren() do
     if child:GetAttribute('CluckersSeat')=='Gunner' then gunnerSeat=child end
 end
 assert(gunnerSeat)
+local driverSeat = assert(car['Driver Seat'])
+local boardGunner, boardDriver = gunnerSeat.ProximityPrompt,driverSeat.ProximityPrompt
+assert(not gunnerSeat.CanTouch and not driverSeat.CanTouch)
+assert(boardGunner.Enabled and not boardDriver.Enabled and boardGunner.MaxActivationDistance==7 and not boardGunner.RequiresLineOfSight)
+local coopDrive = replicated.CluckersDrive.OnServerEvent
+local parked = car:GetPivot()
+local function leaveSeat(h,s)
+    s.Occupant,h.SeatPart = nil,nil
+    s:GetPropertyChangedSignal('Occupant'):emit()
+end
+passengerRoot.CFrame = gunnerSeat.CFrame*roblox.CFrame.new(0,0,30)
+boardGunner.Triggered:emit(passenger)
+assert(not passengerHum.SeatPart,'distant guest boarded')
+for _, direction in {1,-1} do
+    coopDrive:emit(driver,direction,0)
+    run.Heartbeat:emit(.1)
+    passengerRoot.CFrame = gunnerSeat.CFrame
+    boardGunner.Triggered:emit(passenger)
+    assert(not boardGunner.Enabled and not passengerHum.SeatPart,'guest boarded a moving car')
+    coopDrive:emit(driver,0,0)
+    run.Heartbeat:emit(.1)
+    assert(boardGunner.Enabled,'stop did not reopen the gunner seat')
+end
+car:PivotTo(parked)
+leaveSeat(driverHum,driverSeat)
+assert(boardDriver.Enabled and not boardGunner.Enabled)
 passengerRoot.CFrame = gunnerSeat.CFrame
-gunnerSeat.ProximityPrompt.Triggered:emit(passenger)
-assert(gunnerSeat.Occupant==passengerHum and passengerHum.SeatPart==gunnerSeat)
+boardGunner.Triggered:emit(passenger)
+boardDriver.Triggered:emit(passenger)
+assert(not passengerHum.SeatPart and not driverSeat.Occupant,'guest boarded without the car owner')
+driverRoot.CFrame = driverSeat.CFrame
+boardDriver.Triggered:emit(driver)
+assert(driverSeat.Occupant==driverHum and boardGunner.Enabled and not boardDriver.Enabled)
+boardGunner.Triggered:emit(passenger)
+assert(gunnerSeat.Occupant==passengerHum and passengerHum.SeatPart==gunnerSeat and not boardGunner.Enabled)
+leaveSeat(driverHum,driverSeat)
+driverRoot.CFrame = pad.CFrame
+pad.ProximityPrompt.Triggered:emit(driver)
+assert(town['Driver Car']==car and gunnerSeat.Occupant==passengerHum,'pickup replaced a car with a rider')
+driverRoot.CFrame = driverSeat.CFrame
+boardDriver.Triggered:emit(driver)
+assert(driverSeat.Occupant==driverHum and gunnerSeat.Occupant==passengerHum)
+leaveSeat(passengerHum,gunnerSeat)
+assert(boardGunner.Enabled)
+boardGunner.Triggered:emit(passenger)
+assert(gunnerSeat.Occupant==passengerHum and not boardGunner.Enabled)
+print('Co-op boarding passed: valid stops in either direction, owner re-entry, no distant boarding, and occupied-car protection')
 local chicken = assert(town.Chicken)
 local function nearestChicken()
     for _, bird in town:GetChildren() do
@@ -758,6 +802,8 @@ selectPaint('Roost Teal',driver,driverRoot,true)
 assert(driverCash.Value == 10 and car['Rally body'].Color == originalPaint)
 selectPaint('Sunset Copper',driver,driverRoot,true)
 assert(driverCash.Value == 10 and car['Rally body'].Color == copper,'owned paint charged again')
+leaveSeat(passengerHum,gunnerSeat)
+leaveSeat(driverHum,driverSeat)
 driverRoot.CFrame = pad.CFrame
 pad.ProximityPrompt.Triggered:emit(driver)
 local paintedReplacement = assert(town['Driver Car'])

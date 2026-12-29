@@ -160,6 +160,7 @@ local function prompt(p, text, fn)
         local root = player.Character and player.Character:FindFirstChild('HumanoidRootPart')
         if root and (root.Position-p.Position).Magnitude <= q.MaxActivationDistance+2 then fn(player) end
     end)
+    return q
 end
 local cars, chickens, loot = {}, {}, {}
 local upgrades, lastShot = {}, {}
@@ -791,9 +792,23 @@ local function showCarLights(car, occupied, braking, reversing)
         lamps.reverse.Material = mode == 'reverse' and Enum.Material.Neon or Enum.Material.Glass
     end
 end
+local boardingSpeed = 1
+local function canRide(car, owner)
+    local driver = car.seat.Occupant
+    return driver and driver.Parent == owner.Character and driver.Health > 0
+        and not car.passenger.Occupant and math.abs(car.speed) <= boardingSpeed
+end
+local function updateBoarding(car, owner)
+    local driverFree = car.seat.Occupant == nil
+    local gunnerFree = not not canRide(car,owner)
+    if car.driverPrompt.Enabled ~= driverFree then car.driverPrompt.Enabled = driverFree end
+    if car.gunnerPrompt.Enabled ~= gunnerFree then car.gunnerPrompt.Enabled = gunnerFree end
+end
 prompt(pad,'Get car',function(player)
     local humanoid = player.Character and player.Character:FindFirstChildOfClass('Humanoid')
-    if not humanoid or humanoid.Health <= 0 then return end
+    if not humanoid or humanoid.Health <= 0 or humanoid.SeatPart then return end
+    local prior = cars[player]
+    if prior and prior.passenger.Occupant then return end
     local cf
     for _, z in {-9, -20, -31, 10, 21, 32} do
         for _, x in {4, -5} do
@@ -864,24 +879,41 @@ prompt(pad,'Get car',function(player)
     solid('Grille',Vector3.new(1.49,.24,.12),0,-.09,-3.84,dark,metal)
     solid('Plate',Vector3.new(.82,.27,.09),0,-.12,3.86,{224,227,215},metal)
     local seat = Instance.new('Seat',model)
-    seat.Anchored, seat.Transparency, seat.CanCollide = true, 1, false
+    seat.Name = 'Driver Seat'
+    seat.Anchored, seat.Transparency, seat.CanCollide, seat.CanTouch, seat.CanQuery = true,1,false,false,false
     seat.CFrame = cf*CFrame.new(-1.05,1.5,.55)
     seat:SetAttribute('CluckersSeat','Driver')
     local passenger = Instance.new('Seat',model)
-    passenger.Anchored, passenger.Transparency, passenger.CanCollide = true, 1, false
+    passenger.Name = 'Gunner Seat'
+    passenger.Anchored, passenger.Transparency, passenger.CanCollide, passenger.CanTouch, passenger.CanQuery = true,1,false,false,false
     passenger.CFrame = cf*CFrame.new(1.05,1.5,.55)
     passenger:SetAttribute('CluckersSeat','Gunner')
-    prompt(passenger,'Ride shotgun',function(rider)
-        local h = rider.Character and rider.Character:FindFirstChildOfClass('Humanoid')
-        if rider ~= player and h and h.Health > 0 and not h.SeatPart and not passenger.Occupant then
-            passenger:Sit(h)
-        end
-    end)
     local turret = part(model,'Toy Plunger Mount',Vector3.new(2.5,.55,.55),cf*CFrame.new(0,1.97,-1.6),{192,70,57},Enum.PartType.Cylinder)
     turret.CanCollide = false
     turret.CFrame *= CFrame.Angles(0,math.pi/2,0)
     local car = {model=model,seat=seat,passenger=passenger,turret=turret,paintPanels=paintPanels,lamps=lamps,speed=0,throttle=0,turn=0,last=0}
     cars[player] = car
+    local function freeHumanoid(rider)
+        local h = rider.Character and rider.Character:FindFirstChildOfClass('Humanoid')
+        if h and h.Health > 0 and not h.SeatPart then return h end
+    end
+    car.driverPrompt = prompt(seat,'Get back in',function(rider)
+        if cars[player] ~= car or rider ~= player or seat.Occupant then return end
+        local h = freeHumanoid(rider)
+        if h then seat:Sit(h) end
+    end)
+    car.gunnerPrompt = prompt(passenger,'Ride shotgun',function(rider)
+        if cars[player] ~= car or rider == player or not canRide(car,player) then return end
+        local h = freeHumanoid(rider)
+        if h then passenger:Sit(h) end
+    end)
+    for _, q in {car.driverPrompt,car.gunnerPrompt} do
+        q.MaxActivationDistance, q.RequiresLineOfSight = 7,false
+    end
+    car.gunnerPrompt.Enabled = false
+    passenger:GetPropertyChangedSignal('Occupant'):Connect(function()
+        if cars[player] == car then updateBoarding(car,player) end
+    end)
     seat:GetPropertyChangedSignal('Occupant'):Connect(function()
         if cars[player] ~= car then return end
         car.speed, car.throttle, car.turn, car.last = 0, 0, 0, 0
@@ -891,8 +923,10 @@ prompt(pad,'Get car',function(player)
             if weld then weld:Destroy() end
             occupant.Sit = false
         end
+        updateBoarding(car,player)
     end)
     seat:Sit(humanoid)
+    updateBoarding(car,player)
 end)
 drive.OnServerEvent:Connect(function(player, throttle, turn)
     local c = cars[player]
@@ -1078,5 +1112,6 @@ RunService.Heartbeat:Connect(function(dt)
             c.speed,c.last = 0,0
             showCarLights(c,false,false,false)
         end
+        updateBoarding(c,player)
     end
 end)
