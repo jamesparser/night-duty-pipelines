@@ -20,7 +20,7 @@ function mt.__index(self,key)
     if key == 'CFrame' and self.ClassName == 'Attachment' then
         return roblox.CFrame.new(rawget(self,'Position') or roblox.Vector3.zero)
     end
-    if key == 'Triggered' or key == 'ChildAdded' or key == 'OnServerEvent'
+    if key == 'Triggered' or key == 'ChildAdded' or key == 'OnServerEvent' or key == 'OnClientEvent'
         or (key == 'CharacterAdded' and self.ClassName == 'Player') then
         local s = signal()
         rawset(self,key,s)
@@ -64,6 +64,12 @@ function methods:Destroy()
     local parent = self.Parent
     if parent then table.remove(parent._children,assert(table.find(parent._children,self))) end
     rawset(self,'Parent',nil)
+end
+local saleReceipts = {}
+function methods:FireClient(player,count,paid)
+    assert(self.ClassName=='RemoteEvent' and self.Name=='CluckersSaleReceipt')
+    assert(player.leaderstats.Drumsticks.Value==0 and player:GetAttribute('Cluckers_FirstDelivery'))
+    table.insert(saleReceipts,{player,count,paid,player.leaderstats.Cash.Value})
 end
 local function new(class,parent)
     local x = setmetatable({_children={},_attrs={},ClassName=class,Name=class},mt)
@@ -381,6 +387,25 @@ local source = model.StarterPlayer.StarterPlayerScripts.CluckersDrive.Source
 eval(source,'client desktop')
 run.RenderStepped:emit(.1)
 local hud = assert(gui.CluckersHud)
+do
+    local drivingHint = assert(hud.DrivingHint)
+    local originalText, originalColor = drivingHint.Text,drivingHint.TextColor3
+    local event = assert(replicated.CluckersSaleReceipt)
+    fixedClock = 50
+    event.OnClientEvent:emit(1,10)
+    assert(drivingHint.Text=='KFS sale: 1 drumstick  |  +$10' and drivingHint.TextColor3~=originalColor)
+    fixedClock = 52.9
+    run.RenderStepped:emit(.1)
+    assert(drivingHint.Text=='KFS sale: 1 drumstick  |  +$10')
+    event.OnClientEvent:emit(3,30)
+    fixedClock = 53.1
+    run.RenderStepped:emit(.1)
+    assert(drivingHint.Text=='KFS sale: 3 drumsticks  |  +$30')
+    fixedClock = 56
+    run.RenderStepped:emit(.1)
+    assert(drivingHint.Text==originalText and drivingHint.TextColor3==originalColor)
+    fixedClock = nil
+end
 local map = assert(hud.TownMap)
 for _, pin in pins:GetChildren() do assert(map[pin.Name],pin.Name) end
 assert(map['Roost Square'].Text=='PLZ' and map['Roost Square'].ZIndex==3)
@@ -545,6 +570,7 @@ passenger.leaderstats.Drumsticks.Value = 0
 passengerRoot.CFrame = bay.CFrame
 bay.ProximityPrompt.Triggered:emit(passenger)
 assert(passenger.leaderstats.Cash.Value==100 and not passenger:GetAttribute('Cluckers_FirstDelivery'),'empty sale completed')
+assert(#saleReceipts==0,'rejected sale sent a receipt')
 passengerRoot.CFrame = pad.CFrame
 pad.ProximityPrompt.Triggered:emit(driver)
 pad.ProximityPrompt.Triggered:emit(rival)
@@ -670,6 +696,14 @@ passengerRoot.CFrame = town['KFS Sell Bay'].CFrame
 town['KFS Sell Bay'].ProximityPrompt.Triggered:emit(passenger)
 assert(passenger.leaderstats.Drumsticks.Value==0 and passenger.leaderstats.Cash.Value==110)
 assert(passenger:GetAttribute('Cluckers_FirstDelivery')==true and not driver:GetAttribute('Cluckers_FirstDelivery'))
+assert(#saleReceipts==1 and saleReceipts[1][1]==passenger and saleReceipts[1][2]==1 and saleReceipts[1][3]==10 and saleReceipts[1][4]==110)
+town['KFS Sell Bay'].ProximityPrompt.Triggered:emit(passenger)
+assert(#saleReceipts==1 and passenger.leaderstats.Cash.Value==110,'repeat empty sale paid or sent a receipt')
+passenger.leaderstats.Drumsticks.Value = 3
+town['KFS Sell Bay'].ProximityPrompt.Triggered:emit(passenger)
+assert(#saleReceipts==2 and saleReceipts[2][1]==passenger and saleReceipts[2][2]==3 and saleReceipts[2][3]==30 and saleReceipts[2][4]==140)
+passenger.leaderstats.Cash.Value = 110 -- Preserve the starting balance of later checks.
+print('KFS receipt passed: seller only, accurate count and payment, rejects empty/distant sales, restores the hint')
 print('delivery guide passed: car to farm to KFS; only the player who made a real sale completes it')
 print('co-op logic smoke passed: separated chassis and trim, car spawns, gunner-only pickup shot, victim-only crash debit, and KFS sale')
 local wallet = passenger.leaderstats.Cash

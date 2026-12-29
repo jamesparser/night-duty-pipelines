@@ -7,7 +7,9 @@ local input = game:GetService('UserInputService')
 local gui = Instance.new('ScreenGui',player:WaitForChild('PlayerGui'))
 gui.Name, gui.ResetOnSpawn = 'CluckersHud',false
 local hint = Instance.new('TextLabel',gui)
+hint.Name = 'DrivingHint'
 hint.AnchorPoint = Vector2.new(.5,1)
+hint.Text = ''
 hint.Position, hint.Size = UDim2.new(.5,0,1,-32),UDim2.new(.9,0,0,40)
 hint.BackgroundColor3, hint.BackgroundTransparency = Color3.fromRGB(21,31,38),.22
 hint.TextColor3, hint.TextScaled = Color3.fromRGB(255,241,207),true
@@ -25,6 +27,13 @@ local function label(parent,name,text,size,position,anchor,color,textColor,fontS
     return item
 end
 local cream, ink = Color3.fromRGB(255,241,207),Color3.fromRGB(19,29,38)
+local receiptColor = Color3.fromRGB(255,219,119)
+local receiptUntil = 0
+replicated:WaitForChild('CluckersSaleReceipt').OnClientEvent:Connect(function(count, paid)
+    local receiptText = string.format('KFS sale: %d %s  |  +$%d',count,count == 1 and 'drumstick' or 'drumsticks',paid)
+    receiptUntil = os.clock()+3
+    hint.Text, hint.TextColor3 = receiptText,receiptColor
+end)
 local wallet = label(gui,'Wallet','',UDim2.fromOffset(150,34),UDim2.new(1,-14,0,12),Vector2.new(1,0),ink,cream,13)
 Instance.new('UICorner',wallet)
 local savings = label(gui,'Savings','',UDim2.fromOffset(150,22),UDim2.new(1,-14,0,50),Vector2.new(1,0),ink,cream,12)
@@ -211,12 +220,15 @@ game:GetService('RunService').RenderStepped:Connect(function(dt)
             actions:UnbindAction('CluckersPlunger')
         end
     end
-    if role == 'Gunner' then
-        hint.Text = 'Gunner | Aim the camera or mouse, then press Q / R2 / Plunge'
-    elseif role == 'Driver' then
-        hint.Text = armed and 'Driver | Press Q / R2 / Plunge to fire' or 'Driver | Sell at KFS to earn upgrades'
-    else
-        hint.Text = 'Get a car or ride shotgun | KFS pays $10 per drumstick'
+    if os.clock() >= receiptUntil then
+        hint.TextColor3 = cream
+        if role == 'Gunner' then
+            hint.Text = 'Gunner | Aim the camera or mouse, then press Q / R2 / Plunge'
+        elseif role == 'Driver' then
+            hint.Text = armed and 'Driver | Press Q / R2 / Plunge to fire' or 'Driver | Sell at KFS to earn upgrades'
+        else
+            hint.Text = 'Get a car or ride shotgun | KFS pays $10 per drumstick'
+        end
     end
     if role ~= 'Driver' then return end
     local move = controls:GetMoveVector()

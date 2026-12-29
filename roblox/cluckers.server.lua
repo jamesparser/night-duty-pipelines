@@ -498,12 +498,18 @@ end
 for _, spot in {{54,-95},{61,-98},{61,-91}} do
     chicken(spot[1],spot[2])
 end
+local saleReceipt = Instance.new('RemoteEvent')
+saleReceipt.Name = 'CluckersSaleReceipt'
+saleReceipt.Parent = game:GetService('ReplicatedStorage')
 local function sell(player)
     local stats = player:FindFirstChild('leaderstats')
     if not stats or stats.Drumsticks.Value <= 0 then return end
-    stats.Cash.Value += stats.Drumsticks.Value*10
-    player:SetAttribute('Cluckers_FirstDelivery',true)
+    local count = stats.Drumsticks.Value
+    local paid = count*10
+    stats.Cash.Value += paid
     stats.Drumsticks.Value = 0
+    player:SetAttribute('Cluckers_FirstDelivery',true)
+    saleReceipt:FireClient(player,count,paid)
 end
 prompt(bay,'Sell drumsticks',sell)
 local crumbs = detail(town,'KFS Golden Crumbs',Vector3.new(1.4,.85,1.4),-19.7,1.15,58.2,sparkleColor,Enum.Material.Neon)
