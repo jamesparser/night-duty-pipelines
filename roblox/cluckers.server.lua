@@ -683,10 +683,7 @@ for i, spot in {{-48,-48},{-48,48},{48,-48},{48,48}} do
     for _, side in {-1,1} do
         wall('Side Wall',Vector3.new(.42,7,12),side*7.8,3.5,0)
         wall('Front Wall',Vector3.new(5.6,7,.42),side*5.2,3.5,6)
-        local roof = part(plot,'Pitched Cottage Roof',Vector3.new(17.35,.32,8.15),
-            CFrame.new(x,9.1,z+side*3.43)*CFrame.Angles(side*.56,0,0),{66,61,62})
-        roof.Material = Enum.Material.Slate
-        roof.CanCollide,roof.CanTouch,roof.CanQuery = false,false,false
+        -- Cottage roofs are static visual meshes packaged with the landmarks.
         local paneX = x+side*5.1
         detail(plot,'Window Frame',Vector3.new(3.3,2.65,.14),paneX,4.2,z+6.24,cream,wood)
         detail(plot,'Window Glass',Vector3.new(2.98,2.33,.14),paneX,4.2,z+6.32,{98,151,166},Enum.Material.Glass)

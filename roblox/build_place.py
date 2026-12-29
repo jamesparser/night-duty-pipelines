@@ -64,19 +64,12 @@ def prop_token(props, name, value):
     el.text = value
 
 
-def prop_cframe(props, name, x, y, z):
+def prop_cframe(props, name, x, y, z, rotation=(1, 0, 0, 0, 1, 0, 0, 0, 1)):
     el = ET.SubElement(props, "CoordinateFrame", {"name": name})
     for k, v in (("X", x), ("Y", y), ("Z", z)):
         ET.SubElement(el, k).text = repr(float(v))
-    ET.SubElement(el, "R00").text = "1"
-    ET.SubElement(el, "R01").text = "0"
-    ET.SubElement(el, "R02").text = "0"
-    ET.SubElement(el, "R10").text = "0"
-    ET.SubElement(el, "R11").text = "1"
-    ET.SubElement(el, "R12").text = "0"
-    ET.SubElement(el, "R20").text = "0"
-    ET.SubElement(el, "R21").text = "0"
-    ET.SubElement(el, "R22").text = "1"
+    for i, value in enumerate(rotation):
+        ET.SubElement(el, f"R{i // 3}{i % 3}").text = str(value)
 
 
 def prop_vector(props, name, x, y, z):
@@ -280,6 +273,29 @@ def cluckers_landmarks(parent):
         prop_float(p, "Reflectance", .07)
 
     add_item(landmarks, "MeshPart", barn_roof)
+
+    # Reuse the standing-seam art with a shorter cross-section and turn the
+    # ridge to run across the cottages. Keep these in the static map so the
+    # game server never has to load an asset or create extra collision parts.
+    cottage_yaw = (0, 0, 1, 0, 1, 0, -1, 0, 0)
+    cottage_roofs = ((-48, -48, (80, 66, 62)), (-48, 48, (94, 77, 59)),
+                     (48, -48, (67, 82, 74)), (48, 48, (67, 78, 96)))
+
+    def cottage_roof(p, number, x, z, tint):
+        prop_str(p, "Name", f"Cottage Roof {number}")
+        prop_cframe(p, "CFrame", x, 9.12, z, cottage_yaw)
+        prop_vector(p, "size", 14.55, 4.96, 17.40)
+        prop_vector(p, "InitialSize", *roof_size)
+        ET.SubElement(ET.SubElement(p, "Content", {"name": "MeshContent"}), "uri").text = "rbxassetid://" + roof_id
+        prop_bool(p, "Anchored", True)
+        for property_name in ("CanCollide", "CanTouch", "CanQuery", "DoubleSided"):
+            prop_bool(p, property_name, False)
+        prop_token(p, "Material", "1088")  # Metal
+        prop_color(p, "Color3uint8", *(axis / 255 for axis in tint))
+        prop_float(p, "Reflectance", .035)
+
+    for number, (x, z, tint) in enumerate(cottage_roofs, start=1):
+        add_item(landmarks, "MeshPart", lambda p: cottage_roof(p, number, x, z, tint))
 
 
 def cluckers_vehicle_art(root):

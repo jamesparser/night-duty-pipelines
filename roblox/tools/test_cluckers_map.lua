@@ -316,7 +316,7 @@ end
 assert(jets==4,'missing fountain jets')
 local imported = assert(model.Workspace:FindFirstChild('Cluckers Imported Landmarks'))
 local crest = assert(imported:FindFirstChild('Roost Crest'))
-assert(#imported:GetChildren()==2 and crest:IsA('MeshPart'))
+assert(#imported:GetChildren()==6 and crest:IsA('MeshPart'))
 assert(tostring(crest.MeshContent):find('rbxassetid://83027176183687',1,true),'wrong mesh content')
 assert(crest.Anchored and not crest.CanCollide and not crest.CanQuery and not crest.CanTouch)
 assert(crest.Material==roblox.Enum.Material.Metal and crest.Color.R>crest.Color.G and crest.Color.G>crest.Color.B)
@@ -371,6 +371,36 @@ assert(roof.CFrame.X+roof.Size.X/2<driveway.Position.X-driveway.Size.X/2,'roof c
 local crossings, flock = 0,0
 assert(not farm:FindFirstChild('Pitched Barn Roof'),'duplicate primitive roof')
 print('Barn roof passed: imported standing seams, matching eaves, inert art and open farm entrance')
+do
+    local tints = {}
+    for i=1,4 do
+        local cottage = assert(town:FindFirstChild('House '..i))
+        local art = assert(imported:FindFirstChild('Cottage Roof '..i))
+        local floor = assert(cottage:FindFirstChild('Cottage Floor'))
+        local porch = assert(cottage:FindFirstChild('Porch'))
+        local lintel = assert(cottage:FindFirstChild('Door Lintel'))
+        local front = assert(cottage:FindFirstChild('Front Wall'))
+        local back = assert(cottage:FindFirstChild('Back Wall'))
+        local side = assert(cottage:FindFirstChild('Side Wall'))
+        assert(art:IsA('MeshPart') and art.MeshContent==roof.MeshContent and art.Material==roblox.Enum.Material.Metal)
+        assert(art.Anchored and not art.CanCollide and not art.CanTouch and not art.CanQuery)
+        assert(not cottage:FindFirstChild('Pitched Cottage Roof'),'duplicate primitive cottage roof')
+        local frame = art.CFrame -- Lune reconstructs BasePart position from the serialized transform.
+        assert(frame.X==floor.Position.X and frame.Z==floor.Position.Z,'roof not centered on plot '..i)
+        assert(frame.RightVector==roblox.Vector3.new(0,0,-1) and frame.LookVector==roblox.Vector3.new(-1,0,0),'ridge is not parallel to the front wall')
+        assert(art.Size.Z*.5>math.abs(side.Position.X-floor.Position.X)+side.Size.X*.5)
+        assert(art.Size.X*.5>front.Position.Z-floor.Position.Z+front.Size.Z*.5)
+        assert(art.Size.X*.5>floor.Position.Z-back.Position.Z+back.Size.Z*.5)
+        assert(art.Size.X*.5<porch.Position.Z-floor.Position.Z,'roof extends beyond porch center')
+        assert(frame.Y-art.Size.Y*.5>6.5 and frame.Y+art.Size.Y*.5>11.4)
+        assert(lintel.CanCollide~=false and front.CanCollide~=false and side.CanCollide~=false)
+        local openingHalfWidth = math.abs(front.Position.X-floor.Position.X)-front.Size.X*.5
+        assert(openingHalfWidth>2 and lintel.Position.Y-lintel.Size.Y*.5>5)
+        assert(not tints[tostring(art.Color)],'duplicate cottage roof color')
+        tints[tostring(art.Color)] = true
+    end
+    print('Cottage roofs passed: four tints, aligned ridges and eaves, inert meshes, unchanged walk-in openings')
+end
 for _, child in town:GetChildren() do
     if child.Name == 'Crosswalk Stripe' then
         crossings += 1
@@ -815,19 +845,16 @@ for i=1,4 do
     local cottage = assert(town[name])
     local floor, threshold = assert(cottage['Cottage Floor']),assert(cottage[name])
     assert(pins[name].Value == threshold.Position and threshold.Position.Z > floor.Position.Z+8)
-    local front, roofCount = 0,0
+    local front = 0
     for _, p in cottage:GetChildren() do
         if p.Name == 'Front Wall' then
             front += 1
             assert(p.Material == roblox.Enum.Material.Brick and p.CanCollide ~= false)
             assert(math.abs(p.Position.X-floor.Position.X)-p.Size.X/2 > 2.39,'doorway is obstructed')
-        elseif p.Name == 'Pitched Cottage Roof' then
-            roofCount += 1
-            assert(p.CanQuery==false and p.Material == roblox.Enum.Material.Slate)
         end
     end
     local lintel = assert(cottage['Door Lintel'])
-    assert(lintel.Position.Y-lintel.Size.Y/2 > 5.3 and front==2 and roofCount==2)
+    assert(lintel.Position.Y-lintel.Size.Y/2 > 5.3 and front==2)
 end
 local cottage = town['House 1']
 local claim, furnish, coop = cottage['House 1'],cottage['Furnishing Spot'],cottage['Indoor Coop']

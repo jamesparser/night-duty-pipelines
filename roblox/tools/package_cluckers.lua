@@ -46,10 +46,14 @@ local function validate(binary)
     assert(model.Workspace:FindFirstChildOfClass('Terrain'),'missing terrain')
     assert(model.Workspace:FindFirstChildOfClass('SpawnLocation'),'missing spawn')
     local imported = assert(model.Workspace:FindFirstChild(landmarks.Name),'missing imported landmarks')
-    for _, name in {'Roost Crest','Cluckers Barn Roof'} do
+    local expected = {'Roost Crest','Cluckers Barn Roof'}
+    for i=1,4 do table.insert(expected,'Cottage Roof '..i) end
+    for _, name in expected do
+        local authoredPart = assert(landmarks:FindFirstChild(name),'missing authored mesh: '..name)
         local item = assert(imported:FindFirstChild(name),'missing imported mesh: '..name)
-        assert(item:IsA('MeshPart') and item.MeshContent == landmarks[name].MeshContent,'mesh URI changed: '..name)
+        assert(item:IsA('MeshPart') and item.MeshContent == authoredPart.MeshContent,'mesh URI changed: '..name)
         assert(item.Anchored and not item.CanCollide and not item.CanTouch and not item.CanQuery,'non-visual item: '..name)
+        assert(item.CFrame == authoredPart.CFrame and item.Size == authoredPart.Size,'mesh transform changed: '..name)
     end
     local shell = assert(model:GetService('ServerStorage'):FindFirstChild(vehicleArt.Name):FindFirstChildOfClass('MeshPart'),'missing rally shell')
     assert(shell.MeshContent == vehicleArt:FindFirstChildOfClass('MeshPart').MeshContent,'rally mesh URI changed in binary')
