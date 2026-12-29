@@ -453,21 +453,22 @@ local function spillCash(victim, pos, armored)
 end
 local function chicken(x,z,house)
     local ivory, tan, amber = {255,243,215},{228,204,163},{247,166,64}
-    local p = part(town,'Chicken',Vector3.new(2.35,1.5,1.72),CFrame.new(x,1.16,z),ivory,Enum.PartType.Ball)
+    local ground = house and .18 or 0
+    local p = part(town,'Chicken',Vector3.new(2.35,1.5,1.72),CFrame.new(x,ground+1.16,z),ivory,Enum.PartType.Ball)
     p.CanCollide, p.CanTouch = false,false
     local pieces = {}
-    local function feather(name,size,offset,color,tilt,queryable)
+    local function feather(name,size,offset,color,tilt,queryable,side)
         local cf = CFrame.new(offset)*CFrame.Angles(0,0,tilt or 0)
         local visual = part(p,name,size,p.CFrame*cf,color,Enum.PartType.Ball)
         visual.CanCollide, visual.CanTouch, visual.CanQuery = false,false,queryable == true
-        table.insert(pieces,{visual,cf})
+        table.insert(pieces,{visual=visual, rest=cf, side=side})
     end
     feather('Head',Vector3.new(1,1,.88),Vector3.new(.9,.62,0),ivory,0,true)
     feather('Beak',Vector3.new(.58,.28,.34),Vector3.new(1.46,.53,0),amber,0,true)
     for _, s in {-1,1} do
-        feather('Wing',Vector3.new(1.48,.69,.28),Vector3.new(-.15,.03,.79*s),tan,.17,true)
+        feather('Wing',Vector3.new(1.48,.69,.28),Vector3.new(-.15,.03,.79*s),tan,.17,true,s)
         feather('Eye',Vector3.new(.155,.17,.08),Vector3.new(1.04,.76,.42*s),{30,24,20})
-        feather('Foot',Vector3.new(.55,.16,.2),Vector3.new(.23,-.91,.34*s),amber)
+        feather('Foot',Vector3.new(.55,.16,.2),Vector3.new(.23,-1.02,.34*s),amber,nil,false,s)
     end
     for i = 0,2 do
         feather('Comb',Vector3.new(.28,.43,.22),Vector3.new(.58+.22*i,1.13-.035*i,0),{220,54,57})
@@ -483,7 +484,7 @@ local function popChicken(p, collector)
     chickens[p] = nil
     local house, coop = d.house, d.house and d.house.coop
     if house then house.bird = nil end
-    drop(house and d.home + Vector3.new(1,0,2) or p.Position + Vector3.new(0,0,-2), house)
+    drop(house and d.home + Vector3.new(1,0,1.4) or p.Position + Vector3.new(0,0,-2), house)
     p:Destroy()
     task.delay(9,function()
         if not house or (house.coop == coop and coop and not house.bird) then
@@ -735,7 +736,8 @@ for i, spot in {{-48,-48},{-48,48},{48,-48},{48,48}} do
             if h.owner == p and h.coop == set then popChicken(h.bird,p) end
         end)
         perch.ProximityPrompt.MaxActivationDistance = 5
-        chicken(x-3.6,z-2.4,h)
+        -- Let the bird patrol the aisle, not the furniture or nesting shelf.
+        chicken(x-3.5,z+2.35,h)
         coop.ProximityPrompt.Enabled = false
     end)
     decor.ProximityPrompt.Enabled,coop.ProximityPrompt.Enabled = false,false
@@ -966,10 +968,30 @@ RunService.Heartbeat:Connect(function(dt)
     local now = os.clock()
     for p, d in chickens do
         local phase = now*1.15+d.phase
-        local step = Vector3.new(math.sin(phase)*3,.05*math.sin(phase*8),math.cos(now*.72+d.phase)*2)
-        local yaw = math.atan2(math.sin(now*.72+d.phase)*1.44,math.cos(phase)*3.45)
-        p.CFrame = CFrame.new(d.home+step)*CFrame.Angles(0,yaw,0)
-        for _, piece in d.pieces do piece[1].CFrame = p.CFrame*piece[2] end
+        local drift = now*.72+d.phase
+        local roamX, roamZ = 3,2
+        if d.house then roamX,roamZ = .9,.55 end
+        local vx,vz = math.cos(phase)*1.15*roamX,-math.sin(drift)*.72*roamZ
+        if vx*vx+vz*vz > .0144 then d.yaw = math.atan2(-vz,vx) end
+        local gait = now*(d.house and 7 or 10)+d.phase
+        local stride = math.sin(gait)
+        local bob = .037*(1-math.cos(gait*2))
+        local step = Vector3.new(math.sin(phase)*roamX,bob,math.cos(drift)*roamZ)
+        p.CFrame = CFrame.new(d.home+step)*CFrame.Angles(0,d.yaw or 0,0)
+        for _, piece in d.pieces do
+            local rest, visual = piece.rest, piece.visual
+            if visual.Name == 'Foot' then
+                local beat = stride*piece.side
+                -- Cancel the body bob at the planted foot; lift only the swing foot.
+                visual.CFrame = p.CFrame*CFrame.new(beat*.27,math.max(beat,0)*.15-bob,0)*rest
+            elseif visual.Name == 'Wing' then
+                visual.CFrame = p.CFrame*rest*CFrame.Angles(piece.side*(.15+.12*math.cos(gait*2)),0,0)
+            elseif visual.Name == 'Head' or visual.Name == 'Eye' or visual.Name == 'Beak' or visual.Name == 'Comb' then
+                visual.CFrame = p.CFrame*CFrame.new(.086*math.cos(gait),0,0)*rest
+            else
+                visual.CFrame = p.CFrame*rest
+            end
+        end
     end
     for player,c in cars do
         if c.seat.Occupant and c.seat.Occupant.Parent == player.Character then

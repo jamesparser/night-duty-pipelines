@@ -118,7 +118,9 @@ end
 local services = {Players=players,RunService=run,ReplicatedStorage=replicated,ServerStorage=storage,Lighting=new('Lighting'),
     ContextActionService={BindAction=noop,SetTitle=noop,SetPosition=noop,UnbindAction=noop},UserInputService=input,Debris=debris}
 local delayed = {}
+local fixedClock
 local env = {Instance={new=new},game={GetService=function(_,n) return assert(services[n],n) end},workspace=workspace,
+    os={clock=function() return fixedClock or os.clock() end},
     RaycastParams={new=function() return {} end},OverlapParams={new=function() return {} end},task={delay=function(s,fn)
         if s==9 then table.insert(delayed,fn) end
     end},
@@ -754,6 +756,46 @@ ownerCash.Value = 60
 use(coop,houseOwner,ownerRoot)
 use(coop,houseOwner,ownerRoot)
 assert(ownerCash.Value==15 and birdsInside()==1 and not coop.ProximityPrompt.Enabled)
+local floorCenter = cottage['Cottage Floor'].Position
+local coopBird
+for _, bird in town:GetChildren() do
+    if bird.Name=='Chicken' and (bird.Position-floorCenter).Magnitude<7 then coopBird=bird end
+end
+assert(coopBird, 'coop chicken did not spawn in the aisle')
+local feet, wings = {},{}
+for _, visual in coopBird:GetChildren() do
+    if visual.Name=='Foot' then table.insert(feet,visual) end
+    if visual.Name=='Wing' then table.insert(wings,visual) end
+end
+assert(#feet==2 and #wings==2)
+local firstWing = coopBird.CFrame:ToObjectSpace(wings[1].CFrame).UpVector
+local beakRelative = coopBird.Head.CFrame:ToObjectSpace(coopBird.Beak.CFrame).Position
+local leftRaised,rightRaised,wingChanged = false,false,false
+local startClock = os.clock()
+for frame=1,60 do
+    fixedClock = startClock + frame*.1
+    run.Heartbeat:emit(.1)
+    local a,b = feet[1].Position.Y,feet[2].Position.Y
+    leftRaised = leftRaised or a-b>.12
+    rightRaised = rightRaised or b-a>.12
+    local plantedHeight = floorCenter.Y + cottage['Cottage Floor'].Size.Y/2 + .14
+    assert(math.abs(math.min(a,b)-plantedHeight)<.001,'planted foot floats with body')
+    local wingUp = coopBird.CFrame:ToObjectSpace(wings[1].CFrame).UpVector
+    wingChanged = wingChanged or (wingUp-firstWing).Magnitude>.05
+    assert((coopBird.Head.CFrame:ToObjectSpace(coopBird.Beak.CFrame).Position-beakRelative).Magnitude<.001)
+    assert(math.abs(coopBird.Position.X-(floorCenter.X-3.5))<=.901)
+    assert(math.abs(coopBird.Position.Z-(floorCenter.Z+2.35))<=.551)
+    for _, visual in coopBird:GetChildren() do
+        -- Bound the whole component, not just its center, against the wall and shelf.
+        local radius = math.max(visual.Size.X,visual.Size.Y,visual.Size.Z)/2
+        local dx,dz = visual.Position.X-floorCenter.X, visual.Position.Z-floorCenter.Z
+        assert(dx-radius>-7.58 and dx+radius<0 and dz-radius>-2.24 and dz+radius<5.78)
+        assert(not visual.CanCollide and not visual.CanTouch)
+    end
+end
+fixedClock = nil
+assert(leftRaised and rightRaised and wingChanged and birdsInside()==1)
+print('chicken gait passed: alternating ground-contact steps, moving wings, attached beak and coop clearance')
 local booth = assert(town['KFS Golden Crumbs'])
 local key = 'Cluckers_GoldenCrumbs'
 use(booth,houseOwner,ownerRoot)
