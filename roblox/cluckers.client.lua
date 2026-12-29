@@ -27,6 +27,9 @@ end
 local cream, ink = Color3.fromRGB(255,241,207),Color3.fromRGB(19,29,38)
 local wallet = label(gui,'Wallet','',UDim2.fromOffset(150,34),UDim2.new(1,-14,0,12),Vector2.new(1,0),ink,cream,13)
 Instance.new('UICorner',wallet)
+local savings = label(gui,'Savings','',UDim2.fromOffset(150,22),UDim2.new(1,-14,0,50),Vector2.new(1,0),ink,cream,12)
+savings.Visible = false
+Instance.new('UICorner',savings)
 local map = Instance.new('Frame',gui)
 map.Name, map.Size, map.BackgroundColor3 = 'TownMap',UDim2.fromOffset(136,136),Color3.fromRGB(50,72,63)
 map.BorderSizePixel, map.ClipsDescendants = 0,true
@@ -144,11 +147,19 @@ local function updateDashboard(role)
     local cash = stats and stats:FindFirstChild('Cash')
     local sticks = stats and stats:FindFirstChild('Drumsticks')
     updateGuide(tracked,role,sticks)
+    local saved = 0
     if cash and sticks then
         local text = string.format('$%d  |  %d drumsticks',cash.Value,sticks.Value)
-        local saved = player:GetAttribute('Cluckers_Savings') or 0
-        if saved > 0 then text ..= string.format('\nSaved: $%d',saved) end
         if wallet.Text ~= text then wallet.Text = text end
+        saved = player:GetAttribute('Cluckers_Savings') or 0
+    elseif wallet.Text ~= '' then
+        wallet.Text = ''
+    end
+    local savingsText = saved > 0 and string.format('Saved: $%d',saved) or ''
+    if savings.Text ~= savingsText then savings.Text = savingsText end
+    if savings.Visible ~= (saved > 0) then
+        savings.Visible = saved > 0
+        guide.Position = UDim2.new(1,-14,0,savings.Visible and 76 or 50)
     end
 end
 local function drivingRole()
