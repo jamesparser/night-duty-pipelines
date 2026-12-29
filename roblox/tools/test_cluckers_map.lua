@@ -316,7 +316,7 @@ end
 assert(jets==4,'missing fountain jets')
 local imported = assert(model.Workspace:FindFirstChild('Cluckers Imported Landmarks'))
 local crest = assert(imported:FindFirstChild('Roost Crest'))
-assert(#imported:GetChildren()==1 and crest:IsA('MeshPart'))
+assert(#imported:GetChildren()==2 and crest:IsA('MeshPart'))
 assert(tostring(crest.MeshContent):find('rbxassetid://83027176183687',1,true),'wrong mesh content')
 assert(crest.Anchored and not crest.CanCollide and not crest.CanQuery and not crest.CanTouch)
 assert(crest.Material==roblox.Enum.Material.Metal and crest.Color.R>crest.Color.G and crest.Color.G>crest.Color.B)
@@ -356,13 +356,21 @@ local farm = assert(town['Cluckers Farm'])
 assert(pins['Cluckers Farm'].Value == farm['Cluckers Farm'].Position)
 assert(farm['Farm Entrance'].CanCollide == false and farm['Farm Entrance'].CanQuery == false)
 assert(farm['Barn Walls'].Material == roblox.Enum.Material.WoodPlanks and farm.Silo.Shape == roblox.Enum.PartType.Cylinder)
-local roofs, crossings, flock = 0,0,0
-for _, child in farm:GetChildren() do
-    if child.Name == 'Pitched Barn Roof' then
-        roofs += 1
-        assert(child.CanQuery == false and child.CanCollide == false)
-    end
-end
+local wall, driveway = farm['Barn Walls'],farm['Farm Entrance']
+local roof = assert(imported:FindFirstChild('Cluckers Barn Roof'))
+assert(roof:IsA('MeshPart') and roof.Anchored and roof.Material==roblox.Enum.Material.Metal)
+assert(tostring(roof.MeshContent):find('rbxassetid://121669524270106',1,true))
+assert(not roof.CanQuery and not roof.CanTouch and not roof.CanCollide)
+-- The boot adapter leaves untouched Roblox BasePart defaults as nil.
+assert(wall.CanCollide~=false and wall.CanQuery~=false and roof.CFrame.X==wall.Position.X and roof.CFrame.Z==wall.Position.Z)
+local eaves, ridge = roof.CFrame.Y-roof.Size.Y/2,roof.CFrame.Y+roof.Size.Y/2
+local wallTop = wall.Position.Y+wall.Size.Y/2
+assert(eaves>wallTop-.5 and eaves<wallTop and ridge>wallTop+4.9 and ridge<wallTop+5.2)
+assert(roof.Size.X>wall.Size.X and roof.Size.Z>wall.Size.Z)
+assert(roof.CFrame.X+roof.Size.X/2<driveway.Position.X-driveway.Size.X/2,'roof crosses the farm drive')
+local crossings, flock = 0,0
+assert(not farm:FindFirstChild('Pitched Barn Roof'),'duplicate primitive roof')
+print('Barn roof passed: imported standing seams, matching eaves, inert art and open farm entrance')
 for _, child in town:GetChildren() do
     if child.Name == 'Crosswalk Stripe' then
         crossings += 1
@@ -371,7 +379,7 @@ for _, child in town:GetChildren() do
         flock += 1
     end
 end
-assert(roofs == 2 and crossings == 22 and flock == 3)
+assert(crossings == 22 and flock == 3)
 local plr = new('Player')
 players.LocalPlayer = plr
 local gui = new('PlayerGui',plr)

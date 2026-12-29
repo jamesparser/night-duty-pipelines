@@ -12,5 +12,12 @@
     "initialSize": [4.6600003, 1.03, 7.5000005],
     "source": "tools/make_rally_shell.py",
     "rights": "Original artwork authored for Grand Theft Cluckers; no third-party assets."
+  },
+  "barnRoof": {
+    "modelAssetId": "127145965451091",
+    "meshAssetId": "121669524270106",
+    "initialSize": [18.816061, 5.3924017, 14.34],
+    "source": "tools/make_barn_roof.py",
+    "rights": "Original artwork authored for Grand Theft Cluckers; no third-party assets."
   }
 }

@@ -350,11 +350,8 @@ end
 local barn = part(farm,'Barn Walls',Vector3.new(17,8,13),CFrame.new(38,4,-102),red)
 barn.Material = wood
 table.insert(blockers,barn)
+-- The imported roof is packaged as static art; only the solid wall blocks the player.
 for _, side in {-1,1} do
-    local roof = part(farm,'Pitched Barn Roof',Vector3.new(10.65,.38,14.1),
-        CFrame.new(38+4.48*side,10.28,-102)*CFrame.Angles(0,0,-side*.48),{66,55,52})
-    roof.Material = metal
-    roof.CanCollide,roof.CanTouch,roof.CanQuery = false,false,false
     local gable = part(farm,'Barn Gable',Vector3.new(13,4.65,8.6),
         CFrame.new(38+4.3*side,10.26,-102)*CFrame.Angles(0,-side*math.pi/2,0),red,nil,'WedgePart')
     gable.Material = wood

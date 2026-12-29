@@ -46,8 +46,11 @@ local function validate(binary)
     assert(model.Workspace:FindFirstChildOfClass('Terrain'),'missing terrain')
     assert(model.Workspace:FindFirstChildOfClass('SpawnLocation'),'missing spawn')
     local imported = assert(model.Workspace:FindFirstChild(landmarks.Name),'missing imported landmarks')
-    local crest = assert(imported:FindFirstChildOfClass('MeshPart'),'missing Roost Crest mesh')
-    assert(crest.MeshContent == landmarks:FindFirstChildOfClass('MeshPart').MeshContent,'mesh URI changed in binary')
+    for _, name in {'Roost Crest','Cluckers Barn Roof'} do
+        local item = assert(imported:FindFirstChild(name),'missing imported mesh: '..name)
+        assert(item:IsA('MeshPart') and item.MeshContent == landmarks[name].MeshContent,'mesh URI changed: '..name)
+        assert(item.Anchored and not item.CanCollide and not item.CanTouch and not item.CanQuery,'non-visual item: '..name)
+    end
     local shell = assert(model:GetService('ServerStorage'):FindFirstChild(vehicleArt.Name):FindFirstChildOfClass('MeshPart'),'missing rally shell')
     assert(shell.MeshContent == vehicleArt:FindFirstChildOfClass('MeshPart').MeshContent,'rally mesh URI changed in binary')
     assert(shell.Anchored and not shell.CanCollide and not shell.CanTouch and not shell.CanQuery,'rally mesh must be visual only')

@@ -235,7 +235,8 @@ end)
 
 
 def cluckers_landmarks(parent):
-    asset = json.loads(Path(__file__).with_name("assets.json").read_text(encoding="utf-8"))["roostCrest"]
+    assets = json.loads(Path(__file__).with_name("assets.json").read_text(encoding="utf-8"))
+    asset = assets["roostCrest"]
     mesh_id, initial = asset["meshAssetId"], asset["initialSize"]
     if not mesh_id.isascii() or not mesh_id.isdecimal():
         raise ValueError("Roost Crest requires a valid Roblox mesh asset ID")
@@ -258,6 +259,27 @@ def cluckers_landmarks(parent):
         prop_float(p, "Reflectance", .09)
 
     add_item(landmarks, "MeshPart", crest)
+
+    roof_asset = assets["barnRoof"]
+    roof_id, roof_size = roof_asset["meshAssetId"], roof_asset["initialSize"]
+    if not roof_id.isascii() or not roof_id.isdecimal():
+        raise ValueError("Barn roof requires a valid Roblox mesh asset ID")
+
+    def barn_roof(p):
+        prop_str(p, "Name", "Cluckers Barn Roof")
+        # Align the eaves just below the top of the eight-stud barn wall.
+        prop_cframe(p, "CFrame", 38, 7.64 + roof_size[1] / 2, -102)
+        prop_vector(p, "size", *roof_size)
+        prop_vector(p, "InitialSize", *roof_size)
+        ET.SubElement(ET.SubElement(p, "Content", {"name": "MeshContent"}), "uri").text = "rbxassetid://" + roof_id
+        prop_bool(p, "Anchored", True)
+        for property_name in ("CanCollide", "CanTouch", "CanQuery", "DoubleSided"):
+            prop_bool(p, property_name, False)
+        prop_token(p, "Material", "1088")  # Metal
+        prop_color(p, "Color3uint8", 82 / 255, 75 / 255, 71 / 255)
+        prop_float(p, "Reflectance", .07)
+
+    add_item(landmarks, "MeshPart", barn_roof)
 
 
 def cluckers_vehicle_art(root):
