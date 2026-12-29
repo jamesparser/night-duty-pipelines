@@ -660,6 +660,12 @@ end
 
 -- Walk-in cottages: leave a real doorway and give the cash purchases an interior.
 local houseColors = {{181,127,102},{211,177,123},{145,167,148},{150,162,183}}
+local decorThemes = {
+    {'Farmhouse',{96,130,132},{137,87,64},{222,191,137},{248,225,166}},
+    {'Canalside',{48,109,136},{58,77,90},{137,201,204},{243,239,209}},
+    {'Sunset',{163,76,79},{101,57,80},{243,146,115},{254,207,139}},
+}
+local furnishAction, furnishingName = 'Furnish for $25', 'Furnishing Spot'
 for i, spot in {{-48,-48},{-48,48},{48,-48},{48,48}} do
     local x,z = spot[1],spot[2]
     local plot = Instance.new('Folder', town)
@@ -709,17 +715,34 @@ for i, spot in {{-48,-48},{-48,48},{48,-48},{48,48}} do
         claim.ProximityPrompt.Enabled = false
         decor.ProximityPrompt.Enabled,coop.ProximityPrompt.Enabled = true,true
     end)
-    prompt(decor,'Furnish for $25',function(player)
-        if h.owner ~= player or h.decor or not buy(player,25) then return end
-        local set = Instance.new('Folder',plot)
-        set.Name,h.decor = 'Furnished Interior',set
-        detail(set,'Woven Rug',Vector3.new(4.5,.04,4.2),x+4,.215,z+.8,{96,130,132},Enum.Material.Fabric)
-        detail(set,'Bench Seat',Vector3.new(4.1,.45,1.4),x+4,1.18,z-3.85,{137,87,64},wood)
-        detail(set,'Bench Back',Vector3.new(4.1,1.25,.2),x+4,1.92,z-4.45,cream,wood)
-        for _, dx in {2.3,5.7} do
-            detail(set,'Bench Leg',Vector3.new(.28,1.0,1.15),x+dx,.65,z-3.85,{102,76,59},wood)
+    prompt(decor,furnishAction,function(player)
+        if h.owner ~= player then return end
+        if not h.decor then
+            if not buy(player,25) then return end
+            local set = Instance.new('Folder',plot)
+            set.Name,h.decor,h.theme = 'Furnished Interior',set,0
+            detail(set,'Woven Rug',Vector3.new(4.5,.04,4.2),x+4,.215,z+.8,cream,Enum.Material.Fabric)
+            detail(set,'Bench Seat',Vector3.new(4.1,.45,1.4),x+4,1.18,z-3.85,cream,wood)
+            detail(set,'Bench Back',Vector3.new(4.1,1.25,.2),x+4,1.92,z-4.45,cream,wood)
+            detail(set,'Bench Cushion',Vector3.new(3.93,.23,1.23),x+4,1.47,z-3.81,cream,Enum.Material.Fabric)
+            for _, dx in {2.3,5.7} do
+                detail(set,'Bench Leg',Vector3.new(.28,1.0,1.15),x+dx,.65,z-3.85,{102,76,59},wood)
+                local pillow = part(set,'Throw Pillow',Vector3.new(.73,.73,.26),
+                    CFrame.new(x+dx,1.87,z-4.16)*CFrame.Angles(-.14,0,(dx-4)*.14),cream)
+                pillow.CanCollide,pillow.CanTouch,pillow.CanQuery = false,false,false
+                pillow.Material = Enum.Material.Fabric
+            end
         end
-        decor.ProximityPrompt.Enabled = false
+        h.theme = h.theme % #decorThemes + 1
+        local name,rug,frame,cushion,pillow = table.unpack(decorThemes[h.theme])
+        local colors = {['Woven Rug']=rug,['Bench Seat']=frame,['Bench Back']=frame,
+            ['Bench Leg']=frame,['Bench Cushion']=cushion,['Throw Pillow']=pillow}
+        for _, piece in h.decor:GetChildren() do
+            piece.Color = Color3.fromRGB(table.unpack(colors[piece.Name]))
+        end
+        plot:SetAttribute('DecorTheme',name)
+        decor.Color = Color3.fromRGB(table.unpack(rug))
+        decor.ProximityPrompt.ActionText,decor.ProximityPrompt.ObjectText = 'Change style (free)',name
     end)
     prompt(coop,'Build indoor coop for $45',function(player)
         if h.owner ~= player or h.coop or not buy(player,45) then return end
@@ -948,10 +971,14 @@ Players.PlayerRemoving:Connect(function(player)
     if not h then return end
     houseFor[player],h.owner = nil,nil
     h.plot:SetAttribute('Owner',nil)
+    h.plot:SetAttribute('DecorTheme',nil)
     h.claim.Color = Color3.fromRGB(39,121,114)
     h.claim.ProximityPrompt.Enabled = true
-    h.decorSpot.ProximityPrompt.Enabled,h.coopSpot.ProximityPrompt.Enabled = false,false
-    if h.decor then h.decor:Destroy(); h.decor = nil end
+    h.decorSpot.Color = Color3.fromRGB(114,85,147)
+    local decorPrompt = h.decorSpot.ProximityPrompt
+    decorPrompt.Enabled,h.coopSpot.ProximityPrompt.Enabled = false,false
+    decorPrompt.ActionText,decorPrompt.ObjectText = furnishAction,furnishingName
+    if h.decor then h.decor:Destroy(); h.decor,h.theme = nil,nil end
     if h.coop then h.coop:Destroy(); h.coop = nil end
     if h.bird then
         chickens[h.bird] = nil
