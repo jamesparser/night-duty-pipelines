@@ -690,6 +690,30 @@ do
     assert(shell.CanCollide~=false and shell.CanQuery~=false)
     assert(shell.Position.X+shell.Size.X/2 < lane.Position.X-lane.Size.X/2)
     assert(roadEdge > lane.Position.X+lane.Size.X/2)
+    local roof = assert(imported:FindFirstChild('Roost Savings Copper Roof'), 'missing bank roof mesh')
+    assert(not bank:FindFirstChild('Copper Roof Cap'),'legacy bank roof slab')
+    assert(roof:IsA('MeshPart') and roof.MeshContent==imported['Cluckers Barn Roof'].MeshContent)
+    assert(roof.Anchored and not roof.CanCollide and not roof.CanTouch and not roof.CanQuery)
+    assert(roof.Material==roblox.Enum.Material.Metal and roof.Color==roblox.Color3.fromRGB(151,91,56))
+    assert(roof.CFrame.RightVector.X>.99 and roof.CFrame.UpVector.Y>.99 and roof.CFrame.LookVector.Z<-.99)
+    local center, half = roof.CFrame.Position, roof.Size/2
+    local wallTop, eave = shell.Position.Y+shell.Size.Y/2, center.Y-half.Y
+    assert(center.X==shell.Position.X and center.Z==shell.Position.Z,'bank roof misaligned')
+    assert(roof.Size.X-shell.Size.X>1 and roof.Size.Z-shell.Size.Z>1,'bank roof must cover every eave')
+    assert(eave<wallTop and wallTop-eave<.18,'bank roof does not meet walls')
+    assert(center.X+half.X<lane.Position.X-lane.Size.X/2,'eaves extend into drive-through lane')
+    local canopy = bank['Teller Canopy']
+    assert(eave>canopy.Position.Y+canopy.Size.Y/2+1,'bank roof overlaps canopy')
+    for _, pair in {{'SAVE CASH',deposit},{'WITHDRAW CASH',withdraw}} do
+        local sign = assert(bank:FindFirstChild(pair[1]..' Plaque'))
+        local gui = assert(sign.SurfaceGui)
+        assert(gui.Face==roblox.Enum.NormalId.Right and gui.TextLabel.Text==pair[1] and gui.TextLabel.TextScaled)
+        assert(sign.Position.Z==pair[2].Position.Z and sign.Position.X>shell.Position.X+shell.Size.X/2)
+        assert(sign.Position.Y-sign.Size.Y/2>4.71 and sign.Position.Y+sign.Size.Y/2<canopy.Position.Y-canopy.Size.Y/2)
+        assert(sign.Position.X+sign.Size.X/2<lane.Position.X-lane.Size.X/2)
+    end
+    assert(bank['SAVE CASH Plaque'].Color~=bank['WITHDRAW CASH Plaque'].Color)
+    print('Roost Savings art passed: fitted copper eaves, distinct teller signage and open drive-through')
     local aprons,lamps = 0,0
     for _, p in bank:GetChildren() do
         if p~=shell then assert(not p.CanCollide and not p.CanQuery and not p.CanTouch,p.Name) end

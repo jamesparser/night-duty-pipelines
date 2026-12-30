@@ -298,6 +298,10 @@ def cluckers_landmarks(parent):
     standing_seam_roof("Roost Motor Works Standing-seam Roof", (37.7, 7.88, 5),
                        (12.35, 1.80, 28.35), (52, 61, 63), .045)
 
+    # Copper panels echo the bank trim without extending over the teller lane.
+    standing_seam_roof("Roost Savings Copper Roof", (-35.5, 9.375, 16),
+                       (17.15, 1.95, 21.20), (151, 91, 56), .075)
+
 
 def cluckers_vehicle_art(root):
     asset = json.loads(Path(__file__).with_name("assets.json").read_text(encoding="utf-8"))["rallyShell"]

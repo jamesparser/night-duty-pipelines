@@ -619,7 +619,7 @@ do
     for _, x in {-25.8,-17.4} do
         detail(bank,'Lane Stripe',Vector3.new(.16,.025,19),x,.205,16,cream,concrete)
     end
-    detail(bank,'Copper Roof Cap',Vector3.new(16.6,.42,20.6),-35.5,8.67,16,brass,metal)
+    -- The copper roof is a static imported landmark; the limestone shell stays solid.
     detail(bank,'Glass Transom',Vector3.new(.19,1.36,17.8),-27.43,6.88,16,darkGlass,Enum.Material.Glass)
     for z=8,24,4 do
         detail(bank,'Brass Mullion',Vector3.new(.16,1.43,.115),-27.30,6.88,z,brass,metal)
@@ -637,6 +637,15 @@ do
         local z = index==1 and 11 or 21
         detail(bank,'Teller Window',Vector3.new(.21,2.16,3.5),-27.38,3.63,z,darkGlass,Enum.Material.Glass)
         detail(bank,'Brass Sill',Vector3.new(.58,.16,3.8),-27.31,2.52,z,brass,metal)
+        local action = depositing and 'SAVE CASH' or 'WITHDRAW CASH'
+        local plaque = detail(bank,action..' Plaque',Vector3.new(.14,.52,3.65),-27.26,5.15,z,
+            depositing and {37,86,74} or {47,70,101},metal)
+        local plaqueGui = Instance.new('SurfaceGui',plaque)
+        plaqueGui.Face,plaqueGui.CanvasSize = Enum.NormalId.Right,Vector2.new(320,46)
+        local plaqueText = Instance.new('TextLabel',plaqueGui)
+        plaqueText.Size,plaqueText.BackgroundTransparency = UDim2.fromScale(1,1),1
+        plaqueText.Text,plaqueText.Font,plaqueText.TextScaled = action,Enum.Font.GothamBold,true
+        plaqueText.TextColor3 = Color3.fromRGB(table.unpack(cream))
         local light = detail(bank,'Teller Lamp',Vector3.new(1.25,.1,.65),-24.85,5.73,z,cream,Enum.Material.Neon)
         local glow = Instance.new('PointLight',light)
         glow.Color,glow.Range,glow.Brightness = Color3.fromRGB(255,227,177),9,.42

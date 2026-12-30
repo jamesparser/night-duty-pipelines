@@ -47,7 +47,7 @@ local function validate(binary)
     assert(model.Workspace:FindFirstChildOfClass('SpawnLocation'),'missing spawn')
     local imported = assert(model.Workspace:FindFirstChild(landmarks.Name),'missing imported landmarks')
     local expected = {'Roost Crest','Cluckers Barn Roof','KFS Standing-seam Roof',
-        'Roost Motor Works Standing-seam Roof'}
+        'Roost Motor Works Standing-seam Roof','Roost Savings Copper Roof'}
     for i=1,4 do table.insert(expected,'Cottage Roof '..i) end
     for _, name in expected do
         local authoredPart = assert(landmarks:FindFirstChild(name),'missing authored mesh: '..name)
