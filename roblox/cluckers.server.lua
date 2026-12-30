@@ -208,8 +208,26 @@ do
     for x=55,94,6 do
         detail(canal,'Crossing Stripe',Vector3.new(2.3,.03,.2),x,.12,0,stripe,concrete)
     end
-    local guide = detail(canal,'Canal Signpost',Vector3.new(.28,2.4,.28),56,1.2,5.7,iron,Enum.Material.Metal)
-    sign(guide,'Canal Crossing  |  East Bypass')
+    -- Face each driver on approach. The board edges stay behind the road
+    -- shoulder and the slim east post fits between the walk and East Bypass.
+    local wayfinding = Instance.new('Folder',canal)
+    wayfinding.Name = 'Bridge Wayfinding'
+    for _, route in {{56,1,Enum.NormalId.Left,'East Bypass'},
+                     {89.75,-1,Enum.NormalId.Right,'Roost Motor Works'}} do
+        local x,z = route[1],6.8*route[2]
+        detail(wayfinding,'Bridge Sign Post',Vector3.new(.26,2.5,.24),x,1.25,z,iron,Enum.Material.Metal)
+        local board = detail(wayfinding,'Canal Crossing Plaque',Vector3.new(.23,1.25,3.05),x,2.48,z,{35,74,80},Enum.Material.Metal)
+        local face = Instance.new('SurfaceGui',board)
+        face.Face,face.CanvasSize,face.MaxDistance,face.LightInfluence = route[3],Vector2.new(336,136),65,.15
+        local title = Instance.new('TextLabel',face)
+        title.Name, title.Text, title.Font = 'Crossing Name','ROOST CANAL',Enum.Font.GothamBold
+        title.Size,title.Position = UDim2.fromScale(.94,.38),UDim2.fromScale(.03,.08)
+        title.TextColor3,title.TextScaled,title.BackgroundTransparency = Color3.fromRGB(255,232,175),true,1
+        local destination = Instance.new('TextLabel',face)
+        destination.Name,destination.Text,destination.Font = 'Destination',route[4],Enum.Font.GothamBold
+        destination.Size,destination.Position = UDim2.fromScale(.94,.39),UDim2.fromScale(.03,.50)
+        destination.TextColor3,destination.TextScaled,destination.BackgroundTransparency = Color3.fromRGB(249,247,234),true,1
+    end
 
     -- Illuminated promenade on both banks, clear of the driveable approaches.
     -- Egress steps follow the canal to pedestrian gaps in the end rails.

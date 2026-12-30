@@ -270,6 +270,40 @@ for direction, bank in steps do
     assert(math.abs(prior)<.001 and math.abs(bank[10].Position.Z)+bank[10].Size.Z/2>64,'stairs do not reach meadow')
 end
 print('canal integration passed: two terrain layers, solid bridge, bypass link, four lit walks and two 10-step pedestrian exits')
+do
+    local guides = assert(canal:FindFirstChild('Bridge Wayfinding'),'missing directional canal approach signs')
+    assert(not canal:FindFirstChild('Canal Signpost'),'legacy floating bridge label remains')
+    local plaques, posts, seen = 0,0,{}
+    for _, item in guides:GetChildren() do
+        local px, pz = item.Position.X,item.Position.Z
+        local west = px < deck.Position.X
+        assert(item.Anchored and not item.CanCollide and not item.CanTouch and not item.CanQuery)
+        assert(math.abs(pz)-item.Size.Z/2 > crossing.Size.Z/2,'canal sign overhangs the crossing lane')
+        assert(item.Position.Y-item.Size.Y/2>=0, 'canal sign drops below grass')
+        assert((west and pz>0) or (not west and pz<0),'sign does not sit on right shoulder along approach')
+        if west then
+            assert(px-item.Size.X/2 > crossing.Position.X-crossing.Size.X/2)
+            assert(px+item.Size.X/2 < water.Position.X-13.15-4.7/2)
+        else
+            assert(px-item.Size.X/2 > water.Position.X+13.15+4.7/2)
+            assert(px+item.Size.X/2 < bypass.Position.X-bypass.Size.X/2)
+        end
+        if item.Name=='Canal Crossing Plaque' then
+            local gui = assert(item.SurfaceGui)
+            local destination = west and 'East Bypass' or 'Roost Motor Works'
+            assert(gui.Face==(west and roblox.Enum.NormalId.Left or roblox.Enum.NormalId.Right))
+            assert(gui['Crossing Name'].Text=='ROOST CANAL' and gui.Destination.Text==destination)
+            assert(gui['Crossing Name'].TextScaled and gui.Destination.TextScaled and gui.MaxDistance==65)
+            assert(not seen[destination],'duplicate direction on canal signage')
+            seen[destination] = true
+            plaques += 1
+        elseif item.Name=='Bridge Sign Post' then
+            posts += 1
+        end
+    end
+    assert(posts==2 and plaques==2)
+    print('Canal wayfinding passed: both approach faces, destination text, safe clearance and no collision or queries')
+end
 local plaza = assert(town['Roost Square'])
 assert(pins['Roost Square'].Value == plaza['Roost Square'].Position)
 local access, square, road = plaza['Plaza Access'],plaza['Roost Square'],town['Farm Road']
