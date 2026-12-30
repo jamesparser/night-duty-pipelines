@@ -153,8 +153,17 @@ for i = 1,#townRoutes+1 do
     end)
 end
 for i, button in routeButtons do
-    button.NextSelectionUp = routeButtons[i-1] or routeButtons[#routeButtons]
-    button.NextSelectionDown = routeButtons[i+1] or routeButtons[1]
+    if touch then
+        -- Wrap within each column; only cross to a button on the same row.
+        local first, last = i <= 3 and 1 or 4, i <= 3 and 3 or #routeButtons
+        button.NextSelectionUp = routeButtons[i > first and i-1 or last]
+        button.NextSelectionDown = routeButtons[i < last and i+1 or first]
+        button.NextSelectionLeft = i > 3 and routeButtons[i-3] or button
+        button.NextSelectionRight = i <= 3 and routeButtons[i+3] or button
+    else
+        button.NextSelectionUp = routeButtons[i-1] or routeButtons[#routeButtons]
+        button.NextSelectionDown = routeButtons[i+1] or routeButtons[1]
+    end
 end
 mapMenu.Activated:Connect(function()
     if mapMenu.Visible then setDirectory(not directory.Visible) end

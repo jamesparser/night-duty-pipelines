@@ -611,16 +611,33 @@ do
     assert(menu.Size.X.Offset+menu.Position.X.Offset < 320 and menu.Size.Y.Offset+menu.Position.Y.Offset < 320)
     assert(touchHud.TownMap.Size.Y.Offset+touchHud.TownMap.Position.Y.Offset < button.Position.Y.Offset)
     assert(button.Size.Y.Offset+button.Position.Y.Offset < menu.Position.Y.Offset)
-    for i=1,5 do
+    local links = {{3,2,1,4},{1,3,2,5},{2,1,3,3},{5,5,1,4},{4,4,2,5}}
+    for i, expected in links do
         local route = menu['Route'..i]
         assert(route.Position.X.Offset+route.Size.X.Offset < menu.Size.X.Offset)
         assert(route.Position.Y.Offset+route.Size.Y.Offset < menu.Size.Y.Offset)
+        assert(route.NextSelectionUp==menu['Route'..expected[1]], 'wrong up from route '..i)
+        assert(route.NextSelectionDown==menu['Route'..expected[2]], 'wrong down from route '..i)
+        assert(route.NextSelectionLeft==menu['Route'..expected[3]], 'wrong left from route '..i)
+        assert(route.NextSelectionRight==menu['Route'..expected[4]], 'wrong right from route '..i)
     end
     menu.Route1.Activated:emit()
     run.RenderStepped:emit(.1)
     assert(not menu.Visible and not touchHud.FirstDelivery.Visible,'no pointer without character')
+    local guiService = services.GuiService
+    local controls = assert(services.ContextActionService.CluckersTownRoutes)
+    local initialFocus = new('TextButton')
+    guiService.SelectedObject = initialFocus
+    local gamepad = {KeyCode=roblox.Enum.KeyCode.ButtonY}
+    local begin = roblox.Enum.UserInputState.Begin
+    controls[1](nil,begin,gamepad)
+    assert(menu.Visible and guiService.SelectedObject==menu.Route1)
+    guiService.SelectedObject = menu.Route1.NextSelectionRight.NextSelectionDown
+    assert(guiService.SelectedObject==menu.Route5)
+    menu.Route5.Activated:emit()
+    assert(not menu.Visible and guiService.SelectedObject==initialFocus)
 end
-print('Town routes passed: tutorial gate, four map destinations, proximity, clear/respawn, left-click/touch and controller link/focus')
+print('Town routes passed: tutorial gate, four destinations, proximity, clear/respawn, controller focus and every two-column direction')
 print('HUD passed: separate wallet and savings, guide clearance, missing stats, restored compact layout and narrow touch placement')
 print('map smoke passed: six roads, visible canal under crossing, ten landmarks, heading and respawn')
 
