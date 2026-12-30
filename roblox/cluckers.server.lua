@@ -934,10 +934,14 @@ prompt(pad,'Get car',function(player)
     seat:Sit(humanoid)
     updateBoarding(car,player)
 end)
+local function validDriveAxis(value)
+    -- The positive range check rejects NaN and infinity as well as out-of-range input.
+    return type(value) == 'number' and value >= -1 and value <= 1
+end
 drive.OnServerEvent:Connect(function(player, throttle, turn)
     local c = cars[player]
     if not c or not c.seat.Occupant or c.seat.Occupant.Parent ~= player.Character then return end
-    if (throttle ~= -1 and throttle ~= 0 and throttle ~= 1) or (turn ~= -1 and turn ~= 0 and turn ~= 1) then return end
+    if not (validDriveAxis(throttle) and validDriveAxis(turn)) then return end
     c.throttle,c.turn,c.last = throttle,turn,os.clock()
 end)
 fire.OnServerEvent:Connect(function(player, target)

@@ -12,7 +12,7 @@ defines the exact two production paths and the offline mocks used by tests:
    the owner's browser hold is released. No browser call is made now.
 
 Both paths enforce BEFORE ANY WRITE:
-- account email == node0datasystems2@gmail.com
+- account email == the value of YOUTUBE_APPROVED_ACCOUNT_EMAIL
 - channel id    == UCdFfkbZYxzvMoYZ6XVuMUig
 Mismatch -> AccountMismatchError (fail closed, zero writes).
 
@@ -25,7 +25,7 @@ from urllib import request as urllib_request
 from urllib import error as urllib_error
 from urllib import parse as urllib_parse
 
-APPROVED_ACCOUNT_EMAIL = "node0datasystems2@gmail.com"  # owner of the Fappy Bro channel (browser authuser=1, re-login 12-14)
+APPROVED_ACCOUNT_EMAIL = os.environ.get("YOUTUBE_APPROVED_ACCOUNT_EMAIL", "").strip()
 APPROVED_CHANNEL_ID = "UCdFfkbZYxzvMoYZ6XVuMUig"
 APPROVED_CHANNEL_NAME_HINT = "Fappy Bro"
 AUTHUSER = 0  # 12-16: default account owns the Fappy Bro channel; authuser=1 now lands on an account that 404s it
@@ -53,7 +53,7 @@ def load_youtube_config(path: str | None = None) -> dict | None:
 
     Expected config shape (secrets stay in the file, never in code/logs):
       {
-        "account_email": "node0datasystems2@gmail.com",
+        "account_email": "configured@example.invalid",
         "channel_id": "UCdFfkbZYxzvMoYZ6XVuMUig",
         "api": {"client_id": "...", "client_secret_ref": "env:YT_CLIENT_SECRET",
                 "refresh_token_ref": "env:YT_REFRESH_TOKEN"},
@@ -71,7 +71,7 @@ def load_youtube_config(path: str | None = None) -> dict | None:
     if not isinstance(cfg, dict):
         return None
     # Validate the approved identity is pinned in the config itself.
-    if cfg.get("account_email") != APPROVED_ACCOUNT_EMAIL:
+    if not APPROVED_ACCOUNT_EMAIL or cfg.get("account_email") != APPROVED_ACCOUNT_EMAIL:
         return None
     if cfg.get("channel_id") != APPROVED_CHANNEL_ID:
         return None
@@ -82,10 +82,9 @@ def _check_identity(cfg_or_session: dict):
     """Refuse any write unless the destination reports the approved account."""
     email = cfg_or_session.get("account_email") or cfg_or_session.get("email")
     channel = cfg_or_session.get("channel_id") or cfg_or_session.get("channelId")
-    if email != APPROVED_ACCOUNT_EMAIL or channel != APPROVED_CHANNEL_ID:
+    if not APPROVED_ACCOUNT_EMAIL or email != APPROVED_ACCOUNT_EMAIL or channel != APPROVED_CHANNEL_ID:
         raise AccountMismatchError(
-            f"refusing write: destination identity email={email!r} channel={channel!r} "
-            f"!= approved {APPROVED_ACCOUNT_EMAIL} / {APPROVED_CHANNEL_ID}"
+            "Refusing write: destination does not match the approved YouTube account and channel"
         )
 
 

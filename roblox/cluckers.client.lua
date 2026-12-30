@@ -288,6 +288,11 @@ local reticle = label(aimGui,'Reticle','+',UDim2.fromOffset(24,24),UDim2.fromSca
 reticle.TextStrokeTransparency = 0
 local fireBound = false
 local controls = require(player:WaitForChild('PlayerScripts'):WaitForChild('PlayerModule')):GetControls()
+local function driveAxis(value)
+    -- Keep keyboard endpoints, but ignore stick drift and preserve partial motion.
+    local magnitude = math.clamp((math.abs(value)-.2)/.8,0,1)
+    return math.sign(value)*magnitude
+end
 local elapsed = 0
 game:GetService('RunService').RenderStepped:Connect(function(dt)
     elapsed += dt
@@ -319,6 +324,5 @@ game:GetService('RunService').RenderStepped:Connect(function(dt)
     end
     if role ~= 'Driver' then return end
     local move = controls:GetMoveVector()
-    local function axis(n) return math.abs(n) > .2 and math.sign(n) or 0 end
-    drive:FireServer(axis(-move.Z), axis(move.X))
+    drive:FireServer(driveAxis(-move.Z), driveAxis(move.X))
 end)

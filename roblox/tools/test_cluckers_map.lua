@@ -132,7 +132,9 @@ local env = {Instance={new=new},game={GetService=function(_,n) return assert(ser
     RaycastParams={new=function() return {} end},OverlapParams={new=function() return {} end},task={delay=function(s,fn)
         if s==9 then table.insert(delayed,fn) end
     end},
-    require=function() return {GetControls=function() return {} end} end}
+    require=function() return {GetControls=function()
+        return {GetMoveVector=function() return input.MoveVector or roblox.Vector3.zero end}
+    end} end}
 -- CFrame.lookAt is used by the gameplay tracer. The Roblox ray itself is stubbed above.
 local hostTypeof = typeof
 env.typeof = function(v) return hostTypeof(v) end
@@ -534,6 +536,31 @@ local passengerSeat = new('Seat')
 passengerSeat.CFrame = root.CFrame
 passengerSeat:SetAttribute('CluckersSeat','Gunner')
 local clientHumanoid = new('Humanoid',plr.Character)
+do
+    local driveRemote = replicated.CluckersDrive
+    local packets = {}
+    function driveRemote:FireServer(throttle,turn)
+        table.insert(packets,{throttle,turn})
+    end
+    local testSeat = new('Seat')
+    testSeat.CFrame = root.CFrame
+    testSeat:SetAttribute('CluckersSeat','Driver')
+    clientHumanoid.SeatPart = testSeat
+    for _, sample in {{.12,-.19,0,0},{.6,-.6,.5,.5},{-.6,.6,-.5,-.5},{1,-1,1,1},{0,0,0,0}} do
+        input.MoveVector = roblox.Vector3.new(sample[1],0,sample[2])
+        run.RenderStepped:emit(.1)
+        local packet = packets[#packets]
+        assert(packet and math.abs(packet[1]-sample[3])<1e-6 and math.abs(packet[2]-sample[4])<1e-6,
+            'client lost proportional stick input or sent drift')
+    end
+    clientHumanoid.SeatPart = passengerSeat
+    run.RenderStepped:emit(.1)
+    assert(#packets==5,'gunner sent driver controls')
+    clientHumanoid.SeatPart = nil
+    input.MoveVector = nil
+    -- Restore the tutorial state changed by the mock drive.
+    plr.CharacterAdded:emit(plr.Character)
+end
 clientHumanoid.SeatPart = passengerSeat
 run.RenderStepped:emit(.1)
 assert(guide.Text:find('Find chickens',1,true) and ring.Position==map['Cluckers Farm'].Position)
@@ -881,6 +908,33 @@ run.Heartbeat:emit(.05)
 assert(chicken.Beak.CFrame ~= oldBeak and (chicken.Beak.Position-chicken.Position).Magnitude < 2)
 local drive, fire = replicated.CluckersDrive.OnServerEvent,replicated.CluckersFire.OnServerEvent
 local start = car:GetPivot().Position
+do
+    local origin = car:GetPivot()
+    fixedClock = 80
+    for _, bad in {{'1',0},{1.01,0},{0,-1.01},{math.huge,0},{0,0/0},{1}} do
+        drive:emit(driver,table.unpack(bad))
+    end
+    drive:emit(passenger,.125,.5)
+    run.Heartbeat:emit(.1)
+    assert((car:GetPivot().Position-origin.Position).Magnitude<.001,'invalid or passenger input moved the car')
+    for _, direction in {1,-1} do
+        drive:emit(driver,direction*.125,.5)
+        run.Heartbeat:emit(.1)
+        local expected = origin*roblox.CFrame.Angles(0,-.5*direction*3/8*1.8*.1,0)
+            *roblox.CFrame.new(0,0,-direction*.3)
+        local pose = car:GetPivot()
+        assert((pose.Position-expected.Position).Magnitude<.001 and (pose.LookVector-expected.LookVector).Magnitude<.001,
+            'partial throttle or steering was discarded')
+        fixedClock += .4
+        drive:emit(driver,1,math.huge)
+        fixedClock += .06
+        run.Heartbeat:emit(.1)
+        assert((car:GetPivot().Position-pose.Position).Magnitude<.001,'invalid input refreshed the drive timeout')
+        car:PivotTo(origin)
+    end
+    fixedClock = nil
+    print('Analog driving passed: dead zone, proportional throttle and steering in both directions, keyboard endpoints, owner gate and stale timeout')
+end
 -- A passenger cannot steer the driver's car. The driver can drive it.
 drive:emit(passenger,1,0)
 run.Heartbeat:emit(.1)
