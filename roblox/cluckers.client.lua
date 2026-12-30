@@ -97,8 +97,78 @@ local deliveryTargets = {
     farm = {'Cluckers Farm','Find chickens',35,19,140},
     sell = {'KFS Sell Bay','Sell at KFS',35,15,125},
 }
--- One private, inert anchor. Players far away still have their minimap and
--- close players see the normal interaction prompt, not competing markers.
+local townRoutes = {
+    {'Cluckers Farm','Cluckers Farm',35,19,140},
+    {'KFS Sell Bay','KFS Sell Bay',35,15,125},
+    {'Garage','Roost Motor Works',21,16,125},
+    {'Savings Drive-through','Roost Savings',21,17,125},
+}
+local guiService = game:GetService('GuiService')
+local function mapButton(parent,name,text,w,h,pos)
+    local button = Instance.new('TextButton',parent)
+    button.Name, button.Text, button.Size, button.Position = name,text,UDim2.fromOffset(w,h),pos
+    button.BackgroundColor3, button.TextColor3 = Color3.fromRGB(33,57,67),cream
+    button.Font, button.TextSize = Enum.Font.GothamBold,12
+    Instance.new('UICorner',button).CornerRadius = UDim.new(0,6)
+    return button
+end
+local touch = input.TouchEnabled
+local mapMenuText = touch and 'Town routes' or 'Town routes [M / Y]'
+local mapMenu = mapButton(gui,'RouteMenuButton',mapMenuText,136,32,
+    touch and UDim2.fromOffset(14,155) or UDim2.new(0,14,1,-260))
+mapMenu.Visible, mapMenu.Selectable = false,false
+local directory = Instance.new('Frame',gui)
+directory.Name, directory.Size = 'RouteMenu',touch and UDim2.fromOffset(270,106) or UDim2.fromOffset(136,172)
+directory.BackgroundColor3, directory.Visible = ink,false
+directory.AnchorPoint = touch and Vector2.zero or Vector2.new(0,1)
+directory.Position = touch and UDim2.fromOffset(14,191) or UDim2.new(0,154,1,-87)
+Instance.new('UICorner',directory).CornerRadius = UDim.new(0,7)
+local routeButtons = {}
+local selectedRoute
+local previousSelection
+local function setDirectory(open, controller)
+    if not open and table.find(routeButtons,guiService.SelectedObject) then
+        guiService.SelectedObject = previousSelection
+    end
+    directory.Visible = open
+    mapMenu.Text = open and 'Close routes' or mapMenuText
+    if open and controller then
+        previousSelection = guiService.SelectedObject
+        guiService.SelectedObject = routeButtons[1]
+    elseif not open then
+        previousSelection = nil
+    end
+end
+for i = 1,#townRoutes+1 do
+    local route = townRoutes[i]
+    local x = touch and i > 3 and 140 or 6
+    local row = touch and (i-1)%3 or i-1
+    local button = mapButton(directory,'Route'..i,route and route[2] or 'Clear waypoint',124,28,UDim2.fromOffset(x,6+row*33))
+    button.Selectable = true
+    routeButtons[i] = button
+    button.Activated:Connect(function()
+        if not directory.Visible or not player:GetAttribute('Cluckers_FirstDelivery') then return end
+        selectedRoute = route
+        setDirectory(false)
+    end)
+end
+for i, button in routeButtons do
+    button.NextSelectionUp = routeButtons[i-1] or routeButtons[#routeButtons]
+    button.NextSelectionDown = routeButtons[i+1] or routeButtons[1]
+end
+mapMenu.Activated:Connect(function()
+    if mapMenu.Visible then setDirectory(not directory.Visible) end
+end)
+actions:BindAction('CluckersTownRoutes',function(_,state,key)
+    if not mapMenu.Visible then return Enum.ContextActionResult.Pass end
+    if state == Enum.UserInputState.Begin then
+        setDirectory(not directory.Visible,key.KeyCode == Enum.KeyCode.ButtonY)
+    end
+    return Enum.ContextActionResult.Sink
+end,false,Enum.KeyCode.M,Enum.KeyCode.ButtonY)
+local deliveryColor, routeColor = ringStroke.Color,Color3.fromRGB(112,226,210)
+-- One private, inert anchor for the tutorial or the selected town route.
+-- Close players see the normal interaction prompt, not competing markers.
 local beaconAnchor = Instance.new('Part')
 beaconAnchor.Name, beaconAnchor.Size = 'FirstDeliveryAnchor',Vector3.new(.2,.2,.2)
 beaconAnchor.Anchored, beaconAnchor.Transparency = true,1
@@ -116,29 +186,37 @@ beaconStroke.Color, beaconStroke.Thickness = ringStroke.Color,1.5
 local lastPin
 local rode = false
 player.CharacterAdded:Connect(function()
-    rode = false
+    rode, selectedRoute = false,nil
+    setDirectory(false)
 end)
 local function updateGuide(tracked, role, sticks)
     if role == 'Driver' or role == 'Gunner' then rode = true end
-    local visible = tracked ~= nil and sticks ~= nil and not player:GetAttribute('Cluckers_FirstDelivery')
-    local target = deliveryTargets[sticks and sticks.Value > 0 and 'sell' or rode and 'farm' or 'car']
-    local pinName, caption, ringWidth, near, far = table.unpack(target)
-    local pin = visible and mapData:FindFirstChild(pinName)
+    local delivered = player:GetAttribute('Cluckers_FirstDelivery') == true
+    mapMenu.Visible = delivered
+    if not delivered and directory.Visible then setDirectory(false) end
+    local target = delivered and selectedRoute or nil
+    if not delivered and sticks then
+        target = deliveryTargets[sticks.Value > 0 and 'sell' or rode and 'farm' or 'car']
+    end
+    local pin = tracked and target and mapData:FindFirstChild(target[1])
     guide.Visible, ring.Visible = not not pin,not not pin
     if not pin then
         beacon.Enabled = false
         return
     end
+    local _, caption, ringWidth, near, far = table.unpack(target)
     local delta = pin.Value-tracked.Position
     local range = Vector2.new(delta.X,delta.Z).Magnitude
     local distance = math.floor(range+.5)
-    local text = string.format('First delivery: %s\n%d studs away',caption,distance)
+    local text = string.format('%s: %s\n%d studs away',delivered and 'Waypoint' or 'First delivery',caption,distance)
     if guide.Text ~= text then guide.Text = text end
+    local markerColor = delivered and routeColor or deliveryColor
+    ringStroke.Color, beaconStroke.Color = markerColor,markerColor
     ring.Size, ring.Position = UDim2.fromOffset(ringWidth,21),mapPosition(pin.Value)
     if pin ~= lastPin then
-        beaconAnchor.CFrame = CFrame.new(pin.Value)
-        beaconText.Text, lastPin = caption,pin
+        beaconAnchor.CFrame, lastPin = CFrame.new(pin.Value),pin
     end
+    if beaconText.Text ~= caption then beaconText.Text = caption end
     beacon.Enabled = range >= near and range <= far
 end
 local function updateDashboard(role)

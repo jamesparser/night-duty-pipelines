@@ -21,6 +21,7 @@ function mt.__index(self,key)
         return roblox.CFrame.new(rawget(self,'Position') or roblox.Vector3.zero)
     end
     if key == 'Triggered' or key == 'ChildAdded' or key == 'OnServerEvent' or key == 'OnClientEvent'
+        or (key == 'Activated' and self.ClassName == 'TextButton')
         or (key == 'CharacterAdded' and self.ClassName == 'Player') then
         local s = signal()
         rawset(self,key,s)
@@ -122,7 +123,8 @@ function mockShell:Clone()
     return shell
 end
 local services = {Players=players,RunService=run,ReplicatedStorage=replicated,ServerStorage=storage,Lighting=new('Lighting'),
-    ContextActionService={BindAction=noop,SetTitle=noop,SetPosition=noop,UnbindAction=noop},UserInputService=input,Debris=debris}
+    ContextActionService={BindAction=function(self,name,fn,_,...) self[name]={fn,...} end,
+        SetTitle=noop,SetPosition=noop,UnbindAction=noop},GuiService={},UserInputService=input,Debris=debris}
 local delayed = {}
 local fixedClock
 local env = {Instance={new=new},game={GetService=function(_,n) return assert(services[n],n) end},workspace=workspace,
@@ -514,6 +516,56 @@ assert(beacon.Enabled and landmark.Text=='Sell at KFS' and anchor.Position==pins
 plr:SetAttribute('Cluckers_FirstDelivery',true)
 run.RenderStepped:emit(.1)
 assert(not guide.Visible and not ring.Visible and not beacon.Enabled)
+do
+    local button, menu = assert(hud.RouteMenuButton),assert(hud.RouteMenu)
+    local controls = assert(services.ContextActionService.CluckersTownRoutes)
+    local guiService = services.GuiService
+    local key, result = roblox.Enum.KeyCode,roblox.Enum.ContextActionResult
+    local begin = roblox.Enum.UserInputState.Begin
+    assert(controls[2]==key.M and controls[3]==key.ButtonY)
+    plr:SetAttribute('Cluckers_FirstDelivery',false)
+    run.RenderStepped:emit(.1)
+    assert(not button.Visible and not menu.Visible)
+    assert(controls[1](nil,begin,{KeyCode=key.M})==result.Pass)
+    button.Activated:emit()
+    menu.Route3.Activated:emit()
+    assert(not menu.Visible and guide.Text:find('First delivery:',1,true))
+    plr:SetAttribute('Cluckers_FirstDelivery',true)
+    run.RenderStepped:emit(.1)
+    assert(button.Visible and not guide.Visible)
+    local initialFocus = new('TextButton')
+    guiService.SelectedObject = initialFocus
+    assert(controls[1](nil,begin,{KeyCode=key.ButtonY})==result.Sink)
+    assert(menu.Visible and guiService.SelectedObject==menu.Route1)
+    assert(menu.Route1.NextSelectionDown==menu.Route2 and menu.Route1.NextSelectionUp==menu.Route5)
+    guiService.SelectedObject = menu.Route3
+    local cashBefore, sticksBefore = stats.Cash.Value,stats.Drumsticks.Value
+    menu.Route3.Activated:emit()
+    run.RenderStepped:emit(.1)
+    assert(not menu.Visible and guiService.SelectedObject==initialFocus)
+    assert(guide.Visible and guide.Text:find('Waypoint: Roost Motor Works',1,true))
+    assert(ring.Position==map.Garage.Position and beacon.Enabled and anchor.Position==pins.Garage.Value)
+    local names = {'Cluckers Farm','KFS Sell Bay','Garage','Savings Drive-through'}
+    for i, pinName in names do
+        assert(controls[1](nil,begin,{KeyCode=key.M})==result.Sink and menu.Visible)
+        menu['Route'..i].Activated:emit()
+        root.CFrame = roblox.CFrame.new(pins[pinName].Value)
+        run.RenderStepped:emit(.1)
+        assert(not menu.Visible and ring.Visible and ring.Position==map[pinName].Position)
+        assert(guide.Text:find('0 studs away',1,true) and not beacon.Enabled,'nearby route covers the prompt')
+    end
+    button.Activated:emit()
+    menu.Route5.Activated:emit()
+    run.RenderStepped:emit(.1)
+    assert(not guide.Visible and not ring.Visible and not beacon.Enabled)
+    button.Activated:emit()
+    menu.Route1.Activated:emit()
+    button.Activated:emit()
+    plr.CharacterAdded:emit(plr.Character)
+    run.RenderStepped:emit(.1)
+    assert(not menu.Visible and not guide.Visible and button.Visible and plr:GetAttribute('Cluckers_FirstDelivery'))
+    assert(stats.Cash.Value==cashBefore and stats.Drumsticks.Value==sticksBefore)
+end
 root.CFrame = atBay
 run.RenderStepped:emit(.1)
 assert(map.Heading.Visible and math.abs(map.Heading.Position.Y.Scale-.7) < .001)
@@ -530,6 +582,25 @@ assert(touchHud.TownMap.AnchorPoint.Y == 0 and not touchHud.Savings.Visible)
 local mapRight = touchHud.TownMap.Position.X.Offset+touchHud.TownMap.Size.X.Offset
 local walletLeftAt320 = 320+touchHud.Wallet.Position.X.Offset-touchHud.Wallet.Size.X.Offset
 assert(mapRight < walletLeftAt320, 'map and account panels overlap at 320px')
+do
+    local button, menu = assert(touchHud.RouteMenuButton),assert(touchHud.RouteMenu)
+    players.LocalPlayer:SetAttribute('Cluckers_FirstDelivery',true)
+    run.RenderStepped:emit(.1)
+    button.Activated:emit()
+    assert(button.Text=='Close routes' and menu.Visible)
+    assert(menu.Size.X.Offset+menu.Position.X.Offset < 320 and menu.Size.Y.Offset+menu.Position.Y.Offset < 320)
+    assert(touchHud.TownMap.Size.Y.Offset+touchHud.TownMap.Position.Y.Offset < button.Position.Y.Offset)
+    assert(button.Size.Y.Offset+button.Position.Y.Offset < menu.Position.Y.Offset)
+    for i=1,5 do
+        local route = menu['Route'..i]
+        assert(route.Position.X.Offset+route.Size.X.Offset < menu.Size.X.Offset)
+        assert(route.Position.Y.Offset+route.Size.Y.Offset < menu.Size.Y.Offset)
+    end
+    menu.Route1.Activated:emit()
+    run.RenderStepped:emit(.1)
+    assert(not menu.Visible and not touchHud.FirstDelivery.Visible,'no pointer without character')
+end
+print('Town routes passed: tutorial gate, four map destinations, proximity, clear/respawn, left-click/touch and controller link/focus')
 print('HUD passed: separate wallet and savings, guide clearance, missing stats, restored compact layout and narrow touch placement')
 print('map smoke passed: six roads, visible canal under crossing, ten landmarks, heading and respawn')
 
