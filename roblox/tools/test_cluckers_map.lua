@@ -318,7 +318,7 @@ end
 assert(jets==4,'missing fountain jets')
 local imported = assert(model.Workspace:FindFirstChild('Cluckers Imported Landmarks'))
 local crest = assert(imported:FindFirstChild('Roost Crest'))
-assert(#imported:GetChildren()==6 and crest:IsA('MeshPart'))
+assert(#imported:GetChildren()==7 and crest:IsA('MeshPart'))
 assert(tostring(crest.MeshContent):find('rbxassetid://83027176183687',1,true),'wrong mesh content')
 assert(crest.Anchored and not crest.CanCollide and not crest.CanQuery and not crest.CanTouch)
 assert(crest.Material==roblox.Enum.Material.Metal and crest.Color.R>crest.Color.G and crest.Color.G>crest.Color.B)
@@ -337,7 +337,27 @@ for _, name in {'West Bypass','East Bypass'} do
         assert(math.abs(cross.Position.X-side.Position.X)+side.Size.X/2<=cross.Size.X/2, 'junction does not cover both lanes')
     end
 end
-assert(town['KFS Roost'].Material == roblox.Enum.Material.Brick)
+do
+    local store = assert(town['KFS Roost'])
+    local roof = assert(imported:FindFirstChild('KFS Standing-seam Roof'))
+    local canopy, sign = assert(town['Drive-through canopy']), assert(town['KFS Fascia'])
+    assert(store.Material == roblox.Enum.Material.Brick and store.CanCollide ~= false and store.CanQuery ~= false)
+    assert(not town:FindFirstChild('KFS Roof'),'legacy roof slab still obscures the mesh')
+    assert(roof:IsA('MeshPart') and roof.MeshContent == imported['Cluckers Barn Roof'].MeshContent)
+    assert(roof.Anchored and not roof.CanCollide and not roof.CanTouch and not roof.CanQuery)
+    assert(roof.Material==roblox.Enum.Material.Metal and roof.Color==sign.Color)
+    assert(roof.CFrame.RightVector.X>.99 and roof.CFrame.UpVector.Y>.99 and roof.CFrame.LookVector.Z<-.99)
+    local center = roof.CFrame.Position
+    assert(center.X==store.Position.X and center.Z==store.Position.Z)
+    assert(roof.Size.X-store.Size.X>1 and roof.Size.Z-store.Size.Z>1,'roof leaves a bare storefront edge')
+    local underside, wallTop = center.Y-roof.Size.Y/2, store.Position.Y+store.Size.Y/2
+    assert(underside<wallTop and wallTop-underside<.18,'roof eaves do not meet the wall top')
+    assert(underside>sign.Position.Y+sign.Size.Y/2+.025,'eave obscures the shop sign')
+    assert(underside>canopy.Position.Y+canopy.Size.Y/2+1,'eave touches the canopy')
+    assert(center.X+roof.Size.X/2<sellBay.Position.X-sellBay.Size.X/2,'roof hangs over the sale lane')
+    assert(not canopy.CanCollide and not canopy.CanTouch and not canopy.CanQuery)
+    print('KFS roof passed: original metal mesh, fitted eaves, clear signage and canopy, no collision or sale changes')
+end
 local workshop = assert(town['Roost Motor Works'])
 assert(pins.Garage.Value == workshop.Garage.Position)
 local main = town['Main Street']

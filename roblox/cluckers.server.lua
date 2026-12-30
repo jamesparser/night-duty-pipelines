@@ -113,7 +113,7 @@ sign(bay,'KFS | Sell for $10 each')
 local storefront = part(town,'KFS Roost',Vector3.new(14,7,23),CFrame.new(-29,3.5,48),{224,208,179})
 storefront.Material = Enum.Material.Brick
 local red, cream = {137,42,35},{255,232,175}
-detail(town,'KFS Roof',Vector3.new(15,.45,24),-29,7.15,48,red,Enum.Material.Metal)
+-- The main roof is an authored MeshPart; the canopy stays separate.
 detail(town,'Drive-through canopy',Vector3.new(5,.34,18),-20.35,5.1,48,red,Enum.Material.Metal)
 for _, z in {41.5,54.5} do
     detail(town,'Window trim',Vector3.new(.21,3.2,5.1),-21.94,3.1,z,cream,Enum.Material.Metal)

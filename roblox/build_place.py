@@ -258,44 +258,40 @@ def cluckers_landmarks(parent):
     if not roof_id.isascii() or not roof_id.isdecimal():
         raise ValueError("Barn roof requires a valid Roblox mesh asset ID")
 
-    def barn_roof(p):
-        prop_str(p, "Name", "Cluckers Barn Roof")
-        # Align the eaves just below the top of the eight-stud barn wall.
-        prop_cframe(p, "CFrame", 38, 7.64 + roof_size[1] / 2, -102)
-        prop_vector(p, "size", *roof_size)
-        prop_vector(p, "InitialSize", *roof_size)
-        ET.SubElement(ET.SubElement(p, "Content", {"name": "MeshContent"}), "uri").text = "rbxassetid://" + roof_id
-        prop_bool(p, "Anchored", True)
-        for property_name in ("CanCollide", "CanTouch", "CanQuery", "DoubleSided"):
-            prop_bool(p, property_name, False)
-        prop_token(p, "Material", "1088")  # Metal
-        prop_color(p, "Color3uint8", 82 / 255, 75 / 255, 71 / 255)
-        prop_float(p, "Reflectance", .07)
+    def standing_seam_roof(name, center, size, tint, reflectance, rotation=None):
+        def mesh(p):
+            prop_str(p, "Name", name)
+            if rotation is None:
+                prop_cframe(p, "CFrame", *center)
+            else:
+                prop_cframe(p, "CFrame", *center, rotation)
+            prop_vector(p, "size", *size)
+            prop_vector(p, "InitialSize", *roof_size)
+            ET.SubElement(ET.SubElement(p, "Content", {"name": "MeshContent"}), "uri").text = "rbxassetid://" + roof_id
+            prop_bool(p, "Anchored", True)
+            for property_name in ("CanCollide", "CanTouch", "CanQuery", "DoubleSided"):
+                prop_bool(p, property_name, False)
+            prop_token(p, "Material", "1088")  # Metal
+            prop_color(p, "Color3uint8", *(axis / 255 for axis in tint))
+            prop_float(p, "Reflectance", reflectance)
 
-    add_item(landmarks, "MeshPart", barn_roof)
+        add_item(landmarks, "MeshPart", mesh)
 
-    # Reuse the standing-seam art with a shorter cross-section and turn the
-    # ridge to run across the cottages. Keep these in the static map so the
-    # game server never has to load an asset or create extra collision parts.
+    # Align the barn eaves just below the top of the eight-stud wall.
+    standing_seam_roof("Cluckers Barn Roof", (38, 7.64 + roof_size[1] / 2, -102),
+                       roof_size, (82, 75, 71), .07)
+    # Turn the same ridge to run across the cottages.
     cottage_yaw = (0, 0, 1, 0, 1, 0, -1, 0, 0)
     cottage_roofs = ((-48, -48, (80, 66, 62)), (-48, 48, (94, 77, 59)),
                      (48, -48, (67, 82, 74)), (48, 48, (67, 78, 96)))
-
-    def cottage_roof(p, number, x, z, tint):
-        prop_str(p, "Name", f"Cottage Roof {number}")
-        prop_cframe(p, "CFrame", x, 9.12, z, cottage_yaw)
-        prop_vector(p, "size", 14.55, 4.96, 17.40)
-        prop_vector(p, "InitialSize", *roof_size)
-        ET.SubElement(ET.SubElement(p, "Content", {"name": "MeshContent"}), "uri").text = "rbxassetid://" + roof_id
-        prop_bool(p, "Anchored", True)
-        for property_name in ("CanCollide", "CanTouch", "CanQuery", "DoubleSided"):
-            prop_bool(p, property_name, False)
-        prop_token(p, "Material", "1088")  # Metal
-        prop_color(p, "Color3uint8", *(axis / 255 for axis in tint))
-        prop_float(p, "Reflectance", .035)
-
     for number, (x, z, tint) in enumerate(cottage_roofs, start=1):
-        add_item(landmarks, "MeshPart", lambda p: cottage_roof(p, number, x, z, tint))
+        standing_seam_roof(f"Cottage Roof {number}", (x, 9.12, z), (14.55, 4.96, 17.40),
+                           tint, .035, cottage_yaw)
+
+    # Shallow roof with eaves just below the storefront cap and above the sign.
+    # This replaces the decorative slab, not the building's wall or lit canopy.
+    standing_seam_roof("KFS Standing-seam Roof", (-29, 7.55, 48), (15.40, 1.30, 24.40),
+                       (137, 42, 35), .055)
 
 
 def cluckers_vehicle_art(root):
