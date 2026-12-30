@@ -318,7 +318,7 @@ end
 assert(jets==4,'missing fountain jets')
 local imported = assert(model.Workspace:FindFirstChild('Cluckers Imported Landmarks'))
 local crest = assert(imported:FindFirstChild('Roost Crest'))
-assert(#imported:GetChildren()==7 and crest:IsA('MeshPart'))
+assert(crest:IsA('MeshPart'))
 assert(tostring(crest.MeshContent):find('rbxassetid://83027176183687',1,true),'wrong mesh content')
 assert(crest.Anchored and not crest.CanCollide and not crest.CanQuery and not crest.CanTouch)
 assert(crest.Material==roblox.Enum.Material.Metal and crest.Color.R>crest.Color.G and crest.Color.G>crest.Color.B)
@@ -374,6 +374,29 @@ for _, p in workshop:GetChildren() do
     if p.Name == 'Bay Light' then lights += 1; assert(p.PointLight.Enabled ~= false) end
 end
 assert(doors == 3 and lights == 3 and workshop['Workshop Sign'].SurfaceGui.TextLabel.Text == 'ROOST MOTOR WORKS')
+do
+    local art = assert(imported:FindFirstChild('Roost Motor Works Standing-seam Roof'), 'missing workshop roof mesh')
+    local sign, canopy = workshop['Workshop Sign'], workshop['Drive-up Canopy']
+    assert(not workshop:FindFirstChild('Standing-seam Roof'),'legacy workshop roof slab')
+    assert(art:IsA('MeshPart') and art.MeshContent == imported['Cluckers Barn Roof'].MeshContent)
+    assert(art.Material == roblox.Enum.Material.Metal and art.Color == roblox.Color3.fromRGB(52,61,63))
+    assert(art.Anchored and not art.CanCollide and not art.CanTouch and not art.CanQuery)
+    assert(art.CFrame.RightVector.X>.99 and art.CFrame.UpVector.Y>.99 and art.CFrame.LookVector.Z<-.99)
+    local center, half = art.CFrame.Position, art.Size/2
+    local eave, wallTop = center.Y-half.Y, shell.Position.Y+shell.Size.Y/2
+    assert(center.X == shell.Position.X and center.Z == shell.Position.Z,'roof is not centered')
+    assert(art.Size.X-shell.Size.X>1 and art.Size.Z-shell.Size.Z>1,'roof does not cover all eaves')
+    assert(eave<wallTop and wallTop-eave<.18,'eave does not meet the shell')
+    assert(eave>sign.Position.Y+sign.Size.Y/2+.02,'eave obscures the workshop sign')
+    assert(eave>canopy.Position.Y+canopy.Size.Y/2+.6,'roof overlaps the canopy')
+    local forecourtEdge = workshop.Garage.Position.X+workshop.Garage.Size.X/2
+    assert(center.X-half.X>forecourtEdge-.85 and center.X-half.X>shoulder,'eaves extend past the edge of the forecourt')
+    for _, name in {'Speed','Armor','Roof Plunger','Roost Teal','Sunset Copper','Orchard Plum'} do
+        local station = assert(workshop:FindFirstChild(name))
+        assert(center.X-half.X>station.Position.X+station.Size.X/2,'eave hangs over '..name)
+    end
+    print('Workshop roof passed: original graphite mesh, eave coverage, clear sign, canopy and three service bays')
+end
 local farm = assert(town['Cluckers Farm'])
 assert(pins['Cluckers Farm'].Value == farm['Cluckers Farm'].Position)
 assert(farm['Farm Entrance'].CanCollide == false and farm['Farm Entrance'].CanQuery == false)

@@ -535,7 +535,7 @@ local garageWall = part(garage,'Workshop Shell',Vector3.new(11,7,27),CFrame.new(
 garageWall.Material = Enum.Material.Brick
 table.insert(blockers,garageWall)
 local teal, graphite = {25,114,115},{52,61,63}
-detail(garage,'Standing-seam Roof',Vector3.new(11.7,.55,27.7),37.7,7.13,5,graphite,metal)
+-- The standing-seam roof is an inert static mesh packaged with the landmarks.
 detail(garage,'Drive-up Canopy',Vector3.new(4.4,.28,27.3),30.2,6.07,5,teal,metal)
 for _, z in {-3,5,13} do
     detail(garage,'Bay Frame',Vector3.new(.18,5.05,6.3),32.12,2.52,z,graphite,metal)
@@ -549,7 +549,7 @@ for _, z in {-3,5,13} do
     detail(garage,'Bay Divider',Vector3.new(8,.025,.18),27,.082,z-3.6,stripe,concrete)
 end
 detail(garage,'Bay Divider',Vector3.new(8,.025,.18),27,.082,16.6,stripe,concrete)
-local garageSign = detail(garage,'Workshop Sign',Vector3.new(.17,1.3,13),31.89,6.35,5,teal,metal)
+local garageSign = detail(garage,'Workshop Sign',Vector3.new(.17,1.3,13),31.89,6.28,5,teal,metal)
 local garageFront = Instance.new('SurfaceGui',garageSign)
 garageFront.Face,garageFront.CanvasSize = Enum.NormalId.Left,Vector2.new(490,64)
 local garageTitle = Instance.new('TextLabel',garageFront)

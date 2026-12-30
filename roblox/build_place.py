@@ -293,6 +293,11 @@ def cluckers_landmarks(parent):
     standing_seam_roof("KFS Standing-seam Roof", (-29, 7.55, 48), (15.40, 1.30, 24.40),
                        (137, 42, 35), .055)
 
+    # The workshop's long ridge runs parallel to its three service bays.
+    # Keep the eaves on the brick shell and above the sign and separate canopy.
+    standing_seam_roof("Roost Motor Works Standing-seam Roof", (37.7, 7.88, 5),
+                       (12.35, 1.80, 28.35), (52, 61, 63), .045)
+
 
 def cluckers_vehicle_art(root):
     asset = json.loads(Path(__file__).with_name("assets.json").read_text(encoding="utf-8"))["rallyShell"]
